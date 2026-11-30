@@ -1,0 +1,82 @@
+% The presentation has its own theme. Shared dissertation sources are unchanged.
+\definecolor{Ink}{HTML}{202C35}
+\definecolor{Muted}{HTML}{59646D}
+\definecolor{Accent}{HTML}{365D74}
+\definecolor{Line}{HTML}{CCD4DA}
+\definecolor{Soft}{HTML}{F2F5F6}
+\definecolor{GreyA}{HTML}{626B72}
+\definecolor{GreyB}{HTML}{A3A9AE}
+% Standard seaborn "deep" palette, applied to the PRR plots.
+% Plots remain native PGFPlots objects backed by the original CSV tables.
+\definecolor{PlotEviRisk}{HTML}{4C72B0}
+\definecolor{PlotHolUE}{HTML}{DD8452}
+\definecolor{PlotGalUE}{HTML}{55A868}
+\definecolor{PlotMPRisk}{HTML}{C44E52}
+\definecolor{PlotMargin}{HTML}{8172B3}
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{frametitle}{fg=Ink,bg=white}
+\setbeamercolor{structure}{fg=Accent}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamerfont{frametitle}{series=\mdseries,shape=\upshape,size=\fontsize{17}{19.3}\selectfont}
+\setbeamerfont{normal text}{size=\fontsize{10.5}{12.4}\selectfont}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{frametitle}{%
+ \vskip2.2mm
+ \usebeamerfont{frametitle}\insertframetitle\par
+ \vskip1.5mm{\color{Line}\hrule height .45pt}\vskip1.4mm
+}
+\newcommand{\slidenumber}{\insertframenumber/\inserttotalframenumber}
+\setbeamertemplate{footline}{%
+\hbox{\begin{beamercolorbox}[wd=\paperwidth,ht=4mm,dp=2mm,leftskip=9mm,rightskip=9mm]{normal text}
+\fontsize{7}{8}\selectfont\color{Muted}Л. А. Ерлыгин · МФТИ\hfill\slidenumber
+\end{beamercolorbox}}}
+\setbeamertemplate{itemize item}{\color{Accent}\raisebox{.1ex}{\scriptsize$\bullet$}}
+\setlength{\parskip}{.23em}
+\setlength{\emergencystretch}{1.5em}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\AtBeginEnvironment{frame}{\RaggedRight}
+\newcommand{\mathspacing}{\setlength{\abovedisplayskip}{4.5pt}\setlength{\belowdisplayskip}{4.5pt}\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{3pt}}
+\newcommand{\body}{\fontsize{10.5}{12.4}\selectfont\RaggedRight\mathspacing}
+\newcommand{\compact}{\fontsize{9.35}{10.9}\selectfont\RaggedRight\mathspacing}
+\newcommand{\fine}{\fontsize{8.3}{9.7}\selectfont\RaggedRight\mathspacing}
+\newcommand{\head}[1]{\par\noindent{\color{Accent}\mdseries\upshape #1}\par\vspace{.12em}}
+\newcommand{\quiet}[1]{{\color{Muted}#1}}
+\newcommand{\gap}{\par\vspace{.35em}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Sphere}{\mathbb S^{d-1}}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\newcommand{\ind}{\mathrm{1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\tcbset{enhanced,boxrule=0pt,sharp corners,colback=Soft,colframe=Line,left=2mm,right=2mm,top=1.4mm,bottom=1.4mm,before skip=1.2mm,after skip=1.2mm,before upper=\RaggedRight}
+\newtcolorbox{insight}{borderline west={1.5pt}{0pt}{Accent}}
+\newtcolorbox{lightpanel}{colback=Soft}
+\newenvironment{items}{\begin{itemize}\setlength{\itemsep}{.35em}\setlength{\parskip}{0pt}}{\end{itemize}}
+\newcommand{\sourcecaption}[1]{\par{\fontsize{8}{9.5}\selectfont\color{Muted}#1}\par}
+% Orthographic projections of spherical caps around the same unit direction.
+% The contours lie on the sphere. This is a schematic, not experimental data.
+\newcommand{\spreadsketch}[2]{%
+\begin{tikzpicture}[x=1.13cm,y=1.13cm]
+  \path[use as bounding box] (-1.12,-1.47) rectangle (1.12,1.18);
+  \fill[Soft] (0,0) circle (1);
+  \draw[Line,dashed,line width=.4pt] (-1,0) arc[start angle=180,end angle=0,x radius=1,y radius=.28];
+  \draw[Line,line width=.45pt] (-1,0) arc[start angle=180,end angle=360,x radius=1,y radius=.28];
+  % mu=(.45,.60,sqrt(1-.45^2-.60^2)); two perpendicular unit tangent vectors.
+  \foreach \factor/\shade in {1/13,.74/22,.48/34,.23/49} {
+    \pgfmathsetmacro{\ang}{#1*\factor}
+    \path[fill=Accent!\shade,draw=Accent!58,line width=.4pt]
+      plot[domain=0:360,samples=73,variable=\t]
+      ({.45*cos(\ang)+(-.8*cos(\t)-.3968627*sin(\t))*sin(\ang)},
+       {.60*cos(\ang)+(.6*cos(\t)-.5291503*sin(\t))*sin(\ang)}) -- cycle;
+  }
+  \draw[Line,line width=.6pt] (0,0) circle (1);
+  \draw[-{Stealth[length=1.65mm]},Accent,line width=.8pt] (0,0)--(.45,.60);
+  \fill[Accent] (.45,.60) circle (.028);
+  \node[font=\fontsize{9}{10}\selectfont,text=Ink,anchor=south west,inner sep=1pt] at (.48,.61) {$\mu_x$};
+  \node[font=\fontsize{9.5}{11}\selectfont,text=Ink] at (0,-1.25) {#2};
+\end{tikzpicture}}
+\pgfplotsset{prrplot/.style={width=\linewidth,height=5.45cm,xlabel={FPIR},ylabel={PRR},axis line style={Line},tick style={Line},tick label style={font=\small,/pgf/number format/fixed,/pgf/number format/use comma},scaled ticks=false,label style={font=\small},grid=major,grid style={Line!65},legend cell align=left,legend style={draw=none,font=\fontsize{8.8}{10}\selectfont,at={(.5,-.24)},anchor=north,legend columns=2},mark size=1.7pt,clip=false}}

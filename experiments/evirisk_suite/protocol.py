@@ -18,10 +18,16 @@ METHODS = {
     'EviRisk': 'Finite-q likelihood-fit candidate AND 3 nonnegative weights selected by validation PRR; ordinal score, not probability.',
     'EviRisk-1': 'Unit-weight ablation using the SAME final probability model; conditional error-probability output.',
     'EviRisk NLL-selected control': 'Lowest validation multiclass-NLL candidate; 3 weights refitted on the common selection rows.',
-    'GalUE': 'Point-representation GalUE with vMF class densities; gallery concentration is fitted by validation multiclass NLL; uncertainty is 1-max posterior probability over known and unknown classes.',
-    'MPRisk reference (retuned 3)': 'Original M=0 FA/ID/FR probabilities; native density and temperature from supplied domain config; retuned on selection.',
-    'MPRisk reference (retuned 4)': 'Same MPRisk posterior plus original NS; retuned raw sum including exact 3-component candidate.',
+    'GalUE': 'Point posterior (vMF by default, density recorded in every GalUE_fit.json); gallery concentration matched separately on validation-fit/test unknowns by golden-section FPIR search plus boundary refinement. Configured dataset temperature, NOT NLL fitting.',
+    'Point-vMF validation-NLL control': 'Historical point model fitted on validation NLL, T=1. A diagnostic, no longer labelled GalUE.',
+    'GalUE source-density control': 'Same split-FPIR protocol and configured temperature with the original config class_model; diagnostic only.',
+    'GalUE T=1 control': 'Same split-FPIR model but untempered; isolates the former missing-temperature implementation.',
+    'MPRisk reference (retuned 3)': 'Original M=0 FA/ID/FR probabilities; split-FPIR concentration, native density/temperature; retuned on selection. Precise same-loss ordering by default; see MPRisk_reference_fit.json.',
+    'MPRisk reference (retuned 4)': 'Same native posterior plus original NS penalty; algebraically identical four-term loss with stable ordering, including exact three-component candidate; same-weights float64 control also saved.',
     'HolUE': 'Original HolUE features and calibrator from supplied domain config; trained on errors of the same fixed predictions.',
+    'MSP': 'Source-configured augmented-logit baseline; configured temperature calibration is restored on validation-select error AUROC. Test uses the same T; see simple_baseline_fit.json.',
+    'Entropy': 'Same configured-temperature convention; if no source entry requests calibration, retains fixed T=1.',
+    'MSP T=1 control': 'Uncalibrated MSP diagnostic; not used to select the primary temperature on test.',
     'Lin-4': 'SCF, AccScr, MSP, Margin; standardization and weights on selection only.',
     'Lin-All': 'Explicit baseline registry in fusion_fit.json; nested Lin-4/KL models and exact standalone candidates.',
     'Lin-All+E': 'Baseline registry plus EviRisk unit-logit, weighted-loss logit, and 3 event probabilities; exact EviRisk candidate included.',
@@ -118,7 +124,7 @@ def make_plan(args):
             missing = [str(p) for p in inputs if not p.is_file()]
             for seed in args.seeds:
                 jobs.append(dict(dataset=name, pretty_name=PRETTY[name], domain=domain,
-                    core=OmegaConf.to_container(c, resolve=True), fpirs=FPIRS[domain], seed=seed,
+                    core=OmegaConf.to_container(c, resolve=True), fpirs=list(getattr(args,'fpirs',None) or FPIRS[domain]), seed=seed,
                     synthetic=False, config_source=str(config_path),
                     source_config_sha256=hashlib.sha256(config_path.read_bytes()).hexdigest(),
                     inputs=[file_signature(p) for p in inputs if p.is_file()], missing=missing))
@@ -134,6 +140,6 @@ def assert_input_signatures(job):
 def plan_contract(args, jobs):
     fields = ['beta','max_fit','fit_iterations','search_budget','bootstrap','seeds',
               'datasets','smoke','synthetic_n','supplementary','validation_repeats',
-              'gallery_kappa_max','probe_scale_max','device','tie_policy']
+              'gallery_kappa_max','probe_scale_max','device','tie_policy','fpirs','galue_density','mprisk_ranking']
     return dict(protocol=PROTOCOL_VERSION, code_sha256=code_digest(), versions=versions(),
                 settings={k:getattr(args,k) for k in fields}, jobs=jobs)

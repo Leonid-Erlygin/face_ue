@@ -1,0 +1,5 @@
+/.build/
+!/images/logo.png
+!/Presentation/data/
+!/Presentation/data/*.csv
+!/overleaf_source.zip

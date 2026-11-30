@@ -1,0 +1,294 @@
+% Р1. Based on Presentation/slides/appendix_02.tex in v13.
+\begin{frame}[t]{GalUE: доказательство связи с пороговым правилом}
+\pdfbookmark[2]{Р1. GalUE и согласование порога}{slide-13}
+\body
+При равных априорных массах известных классов и общей концентрации $\kappa_G>0$
+\[
+ \operatorname*{arg\,max}_{1\leq i\leq K} P_i(z)
+ = \operatorname*{arg\,max}_{1\leq i\leq K} g_i^{\mathsf T}z .
+\]
+При равномерном фоне сравнение с совокупной неизвестной гипотезой даёт
+\[
+ \begin{aligned}
+ \max_i P_i(z)\geq P_0(z)
+ &\iff \frac{1-\beta}{K} C_d(\kappa_G)e^{\kappa_G\max_i g_i^{\mathsf T}z}
+       \geq\frac{\beta}{S_{d-1}}\\[1mm]
+ &\iff \max_i g_i^{\mathsf T}z\geq
+ \underbrace{\frac{1}{\kappa_G}\log\frac{\beta K}{(1-\beta)S_{d-1}C_d(\kappa_G)}}_{\tau(\kappa_G)} .
+ \end{aligned}
+\]
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.47\textwidth}
+\head{Согласование порога}
+Выбирается $\kappa_G$, для которой $\tau(\kappa_G)=\tau$.
+$S_{d-1}$ --- площадь сферы, $C_d$ --- множитель нормировки vMF.
+\end{column}
+\begin{column}{.49\textwidth}
+\head{Неоднозначность обратной настройки}
+При $\beta K/(1-\beta)>1$ функция имеет единственный минимум. Для $\tau_{\min}<\tau<1$ существуют две положительные концентрации. Используется большая ветвь.
+\end{column}
+\end{columns}
+\gap
+\sourcecaption{Диссертация, с. 26--28. Теорема 2.1 и утверждение 2.1.}
+\end{frame}
+
+% Р2. Based on v13 slides appendix_03 and appendix_04.
+\begin{frame}[t]{HolUE и EviRisk: порядок байесовского обновления}
+\pdfbookmark[2]{Р2. HolUE и EviRisk. Порядок усреднения}{slide-14}
+\body
+Сравним два метода при одной плотности представления $q_x=p_x$ и одинаковых локальных моделях классов.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{HolUE}
+Для каждого направления $z$ сначала нормируем вероятности классов, затем усредняем их по представлению объекта.
+\[
+ P(i\mid x)=\int_{\Sphere} P(i\mid z)\,q_x(z)\,d\sigma(z).
+\]
+\end{column}
+\begin{column}{.48\textwidth}
+\head{EviRisk}
+Для каждого класса сначала усредняем отношение правдоподобий, затем нормируем классовые веса.
+\[
+ B_i(x)=\int_{\Sphere}q_x(z)\frac{p(z\mid i)}{r(z)}\,d\sigma(z).
+\]
+\end{column}
+\end{columns}
+\begin{lightpanel}
+\head{Как посчитан HolUE в основных таблицах}
+В режиме $M=0$ локальные вероятности берутся в среднем направлении. Модальная плотность $p_x(\mu_x)=C_d(\kappa_x)e^{\kappa_x}$ сохраняет зависимость от концентрации.
+\end{lightpanel}
+При тех же исходных действиях переход к 16 образцам повысил PRR в 3 из 25 текстовых и в 2 из 16 рабочих точек на изображениях и аудио.
+\gap
+\sourcecaption{Диссертация, с. 35--39, 48, 115--116. Абляция при фиксированных решениях, табл. 13.}
+\end{frame}
+
+% Р3. Based on v13 slide appendix_05.
+\begin{frame}[t]{EviRisk: аналитический интеграл для сферических представлений}
+\pdfbookmark[2]{Р3. Аналитический интеграл для vMF}{slide-15}
+\body
+Пусть $q_x=\operatorname{vMF}(\mu_x,k_x)$, $p(z\mid i)=\operatorname{vMF}(g_i,\kappa_G)$ и $r=1/S_{d-1}$.
+Произведение двух экспонент имеет результирующий параметр $k_x\mu_x+\kappa_G g_i$.
+\[
+ \begin{aligned}
+ B_i(x)&=S_{d-1} C_d(k_x) C_d(\kappa_G)
+   \int_{\Sphere}e^{(k_x\mu_x+\kappa_G g_i)^{\mathsf T}z}\,d\sigma(z)\\
+ &= S_{d-1}\frac{C_d(k_x)C_d(\kappa_G)}{C_d(h_i(x))},
+ \qquad h_i(x)=\lVert k_x\mu_x+\kappa_G g_i\rVert .
+ \end{aligned}
+\]
+\begin{lightpanel}
+\[
+ D=\beta+\sum_{j=1}^{K}\pi_j B_j,\qquad
+ \eta_i=\frac{\pi_i B_i}{D}\ (i\geq 1),\qquad
+ \eta_0=\frac{\beta}{D}.
+\]
+\end{lightpanel}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Неинформативное наблюдение}
+При $q_x=r$ все $B_i=1$, поэтому сохраняются априорные вероятности.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Точно локализованное наблюдение}
+При концентрации $q_x$ в точке получаем вероятности класса для одного направления.
+\end{column}
+\end{columns}
+\gap
+\sourcecaption{Диссертация, с. 45--50. Формулы (3.7), (3.12) и теорема 3.1.}
+\end{frame}
+
+% Р4. Based on v13 slides appendix_07 and math_selection.
+\begin{frame}[t]{Устойчивость: от ошибки модели к отбору решений}
+\pdfbookmark[2]{Р4. Устойчивость и покрытие}{slide-16}
+\body
+Фиксированы галерея, действие $a(x)$, положительный фон $r$ и неотрицательные стоимости ошибок. Отношения классовых плотностей к фону ограничены.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Точечная ошибка риска}
+$A(x)$ ограничивает суммарную погрешность ненормированных весов классов. В неё входят ошибки представления, априорных масс и классовых плотностей. $D^\star(x)$ --- сумма истинных весов.
+\[
+ |\widehat R_\lambda-R_\lambda^\star|
+ \leq\lambda_{\max}\min\!\left\{1,\frac{A(x)}{D^\star(x)}\right\}.
+\]
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Одинаковая доля сохранения}
+При покрытии $\gamma\in(0,1]$ селектор $\widehat s_\gamma$ сохраняет решения с наименьшим оценённым риском. Если $A/D^\star\leq\epsilon$ почти наверное, то
+\[
+ \begin{aligned}
+ 0&\leq \mathcal R_\lambda(\widehat s_\gamma)
+       -\min_{s\in\mathcal S_\gamma}\mathcal R_\lambda(s)\\
+  &\leq \lambda_{\max}\min\{1,2\epsilon\}.
+ \end{aligned}
+\]
+\end{column}
+\end{columns}
+\begin{insight}
+$\mathcal R_\lambda$ --- средний истинный риск сохранённых решений.
+$\lambda_{\max}$ --- наибольшая из трёх стоимостей ошибок.
+\end{insight}
+\sourcecaption{Диссертация, с. 52--56. Теорема 3.2, формулы (3.27)--(3.31).}
+\end{frame}
+
+% Р5. Direct-comparison table from v13 slide experiments_05.
+\begin{frame}[t]{Прямое сравнение методов при FPIR $0{,}1$}
+\pdfbookmark[2]{Р5. Прямое сравнение на девяти наборах}{slide-17}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.63\textwidth}
+\head{PRR на девяти тестовых наборах}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Набор & EviRisk & GalUE & HolUE & MPRisk-4\\
+\midrule
+IJB-C         & {\bfseries 0,835} & $0{,}728$ & $0{,}808$ & $0{,}341$\\
+IJB-B         & {\bfseries 0,753} & $0{,}672$ & $0{,}708$ & $0{,}215$\\
+Whale         & $0{,}882$ & $0{,}754$ & $0{,}826$ & {\bfseries 0,885}\\
+VoxBlink      & {\bfseries 0,947} & $0{,}862$ & $0{,}890$ & $0{,}936$\\
+Yahoo Answers & {\bfseries 0,818} & $-0{,}142$ & $0{,}767$ & $0{,}662$\\
+DBPedia       & {\bfseries 0,652} & $0{,}387$ & $0{,}515$ & $0{,}513$\\
+AG News       & $0{,}492$ & $-0{,}020$ & $0{,}350$ & {\bfseries 0,584}\\
+CLINC150      & {\bfseries 0,726} & $0{,}140$ & $0{,}678$ & $0{,}717$\\
+PAN-20-AV     & $0{,}288$ & $-0{,}201$ & $0{,}196$ & {\bfseries 0,371}\\
+\bottomrule
+\end{tabular*}
+\end{column}
+\begin{column}{.33\textwidth}
+\head{Условия сравнения}
+Методы ранжируют одни и те же решения. Большее значение PRR означает лучший порядок исключения по всему диапазону.
+\gap
+\begin{lightpanel}
+При этой FPIR EviRisk выше GalUE и HolUE на всех девяти наборах, выше MPRisk-4 --- на шести.
+\end{lightpanel}
+\end{column}
+\end{columns}
+\par\vspace{3mm}
+\sourcecaption{Диссертация, с. 124, табл. 16. Автореферат, с. 32, табл. 8. Полужирным выделен лучший из четырёх показанных результатов.}
+\end{frame}
+
+% Р6. Numerical scale and feature combinations in the final dissertation.
+\begin{frame}[t]{Калибровка вероятности ошибки и качество ранжирования}
+\pdfbookmark[2]{Р6. Калибровка и дополнительные признаки}{slide-18}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Шкала вероятностей на Whale}
+При FPIR $0{,}1$ система отклонила 5749 объектов. Среди них 103 объекта принадлежали известным классам.
+\par\vspace{2mm}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}Yr@{}}
+\toprule
+Величина среди отклонённых & Значение\\
+\midrule
+Средний прогноз EviRisk-1 & $0{,}753\%$\\
+Наблюдаемая доля ошибок & $1{,}79\%$\\
+\bottomrule
+\end{tabularx}
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Комбинация с другими признаками}
+Lin-All+E использует признаки EviRisk и допускает самостоятельный EviRisk среди кандидатов. Выбор выполнен на валидации.
+\par\vspace{2mm}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}Yr@{}}
+\toprule
+PRR Lin-All+E на тесте & Рабочих точек\\
+\midrule
+Выше EviRisk & 21\\
+Совпадает & 9\\
+Ниже EviRisk & 11\\
+\bottomrule
+\end{tabularx}
+\end{column}
+\end{columns}
+\begin{insight}
+На Whale взвешенный EviRisk даёт PRR $0{,}882$. Абсолютную шкалу оцениваем отдельно по единичному риску и частотам ошибок.
+\end{insight}
+\sourcecaption{Диссертация, с. 124--125, 128--130. Таблицы 16, 18 и 21.}
+\end{frame}
+
+% Р7. Publication details follow Presentation/extended/publications.tex.
+\begin{frame}[t]{Публикации, личный вклад и применение результатов}
+\pdfbookmark[2]{Р7. Публикации и личный вклад}{slide-19}
+\compact
+\head{Три научные статьи}
+\begin{tabularx}{\linewidth}{@{}p{.55cm}Y@{}}
+1. & Erlygin L., Zaytsev A. Holistic Uncertainty Estimation for Open-Set Recognition. IEEE Access, 2026, vol. 14, pp. 18868--18880. DOI \href{https://doi.org/10.1109/ACCESS.2026.3654179}{10.1109/ACCESS.2026.3654179}.\\[1.4mm]
+2. & Erlygin L. A., Zaytsev A. A. Uncertainty Estimation for the Open-Set Text Classification Systems. Информационные процессы, 2026, т. 26, № 1, с. 237--255.\\[1.4mm]
+3. & Ерлыгин Л. А., Проскура П. Д., Зайцев А. А. Риск решения при смешанном априорном распределении для калиброванной оценки неопределённости в открытом распознавании. Информационные процессы, 2026, т. 26, № 2, с. 446--465. В статье представлен MPRisk.\\
+\end{tabularx}
+\par\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Личный вклад}
+Постановка задачи, разработка GalUE, HolUE и EviRisk, вывод основных соотношений, реализация, протоколы, эксперименты и анализ результатов.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Применение в НИР}
+Центр ИИ Сколтеха использовал HolUE для ранжирования решений при классификации текстов с представлениями BERT на Yahoo.
+\end{column}
+\end{columns}
+\gap
+\sourcecaption{Диссертация, с. 12--13. Справка Центра ИИ Сколтеха от 2 октября 2026 г.}
+\end{frame}
+
+% Р8. Reply on the reference background and SCF concentration.
+\begin{frame}[t]{Фоновое распределение и масштаб концентрации SCF}
+\pdfbookmark[2]{Р8. Фоновое распределение и масштаб SCF}{slide-20}
+\body
+В EviRisk неизвестный класс имеет плотность $r(z)=p(z\mid Y=0)$. При согласованном $q_x=p_{\rm ref}(z\mid x)$ отношение $q_x/r$ пропорционально $p(x\mid z)$. Замена фона меняет и опорное распределение после наблюдения, и правдоподобие неизвестного класса.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{EviRisk и GalUE при неоднородном фоне}
+Для EviRisk сохраняется байесовская нормировка с положительной $r$. Интеграл для выбранной плотности требует отдельного вычисления.
+\gap
+Для GalUE сравнение с неизвестным классом зависит от $r(z)$. Эквивалентность единому косинусному порогу требует отдельного обоснования.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Перенос масштаба SCF}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+Набор & $s_{\rm val}$ & $s_{\rm test}^{\rm diag}$\\
+\midrule
+IJB-C    & $0{,}982$ & $0{,}497$\\
+VoxBlink & $0{,}704$ & $0{,}697$\\
+\bottomrule
+\end{tabularx}
+\gap
+Множитель $s_{\rm val}$ выбран на валидации. Тестовый оптимум $s_{\rm test}^{\rm diag}$ показывает, как изменился масштаб на новом наборе проб.
+\end{column}
+\end{columns}
+\gap
+\sourcecaption{Диссертация, с. 26, 45--49 и 116--118. Теорема 2.1, формулы (3.3)--(3.7), табл. 14.}
+\end{frame}
+
+% Р9. Reply on repeat splits and the scope of the selection guarantee.
+\begin{frame}[t]{Одно разбиение данных и границы вывода об отборе}
+\pdfbookmark[2]{Р9. Разбиения и границы теоремы об отборе}{slide-21}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Что охватывают интервалы}
+В 200 парных повторных выборках переотбираются идентичности или объекты внутри классов. Галерея, модель, веса и рабочая точка фиксированы.
+\gap
+Отдельно проверялись размер fit и select, перенос весов и рабочих точек, чувствительность к концентрациям, априорной массе и фону.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Для какого критерия доказан оптимум}
+При заданных стоимостях и покрытии отбор по истинному условному риску минимизирует среднюю потерю на сохранённых решениях.
+\gap
+$F_1$ зависит от суммарных TP, FP и FN. Для PRR веса выбирались на валидации, а качество полученного порядка оценивалось на тесте.
+\end{column}
+\end{columns}
+\par\vspace{3mm}
+\begin{insight}
+Для оценки разброса всей процедуры нужны повторные разбиения с новой галереей, настройкой модели, выбором весов и согласованием FPIR в каждом повторе.
+\end{insight}
+\sourcecaption{Диссертация, с. 51--56, 59--62, 85, 133--136. Лемма 3.2, табл. 23--24.}
+\end{frame}

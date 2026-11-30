@@ -146,17 +146,28 @@ def reuse_probability_fit(previous_run, val, test, parts, args):
 
 
 def fit_native_component_weights(components, actions, targets, budget=1024, seed=777,
-                                 include=None):
+                                 include=None, log_events=None, log_nonspecificity=None):
     """Fresh nonnegative fusion of original MPRisk components, not evidence ones.
 
     No standardization. Includes exact zero-weight ablations. NS is a penalty,
-    not a disjoint error probability, and is therefore NEVER passed as a fifth
-    event to cost_log_odds. Its score is computed as the original raw sum.
+    not a disjoint recognition-error probability. With event logs supplied, a
+    purely algebraic split of the correct-rejection mass preserves the same
+    original weighted sum while resolving floating-point saturation. Without
+    logs, the original float64 scorer remains available as a control.
     """
     x = np.asarray(components, dtype=float)
     if x.ndim != 2 or x.shape[1] not in (3, 4) or np.any(~np.isfinite(x)) or np.any(x < 0):
         raise ValueError('Expected N by 3/4 nonnegative native risk components')
     d = x.shape[1]; metric = Metrics(actions, targets, seed)
+    if log_events is not None:
+        from experiments.evirisk_suite.native_precision import native_risk_score
+        events = np.asarray(log_events, dtype=float)
+        ln = np.asarray(log_nonspecificity, dtype=float)
+        if events.shape != (len(x), 4) or ln.shape != (len(x),):
+            raise ValueError('Log-domain native scoring requires aligned events and log NS')
+        scorer = lambda w: native_risk_score(events, actions, ln, w)
+    else:
+        scorer = lambda w: x @ w
     candidates = [np.ones(d)]
     candidates += [np.array([(mask >> j) & 1 for j in range(d)], float)
                    for mask in range(1, 2**d)]
@@ -164,7 +175,9 @@ def fit_native_component_weights(components, actions, targets, budget=1024, seed
     candidates += list(np.exp(np.random.default_rng(seed).uniform(-10., 10., (budget, d))))
     best = None
     for w in candidates:
-        w = w / w.max(); value = float(metric.prr(x @ w))
+        if w.shape != (d,) or np.any(~np.isfinite(w)) or np.any(w < 0) or not np.any(w > 0):
+            raise ValueError('Invalid native-weight candidate')
+        w = w / w.max(); value = float(metric.prr(scorer(w)))
         if np.isfinite(value) and (best is None or value > best[0]):
             best = (value, w.copy())
     if best is None:
@@ -172,4 +185,5 @@ def fit_native_component_weights(components, actions, targets, budget=1024, seed
     return dict(raw_weights=best[1].tolist(), validation_prr=best[0],
                 objective='validation selection PRR', budget=int(budget),
                 component_count=d, normalization='max weight=1; no feature standardization',
-                paper_comparator_retuned=True)
+                paper_comparator_retuned=True,
+                ranking_encoding='precise same-loss ordering' if log_events is not None else 'raw float64 sum')

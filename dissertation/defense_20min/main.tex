@@ -1,0 +1,40 @@
+% !TeX program = xelatex
+\documentclass[aspectratio=169,11pt,usepdftitle=false]{beamer}
+\geometry{paperwidth=192mm,paperheight=108mm}
+
+% Typography and language from the supplied v13 project. The bundled copies
+% of Liberation also reproduce its typefaces on systems without those fonts.
+\usepackage{fix-cm,fontspec,polyglossia}
+\setmainlanguage[babelshorthands=true]{russian}
+\setotherlanguage{english}
+\defaultfontfeatures{Ligatures=TeX}
+\setsansfont{LiberationSans}[Path=Presentation/fonts/,Extension=.ttf,
+  UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setmainfont{LiberationSerif}[Path=Presentation/fonts/,Extension=.ttf,
+  UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage[math-style=upright,bold-style=upright]{unicode-math}
+\setmathfont{latinmodern-math.otf}
+\usepackage{graphicx,booktabs,tabularx,array,multirow}
+\usepackage{ragged2e,microtype}
+\usepackage{tikz,pgfplots,pgfplotstable}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{appendixnumberbeamer}
+\input{Presentation/theme}
+
+\hypersetup{
+  pdftitle={Методы комплексной оценки неопределённости для систем открытого распознавания},
+  pdfauthor={Ерлыгин Леонид Алексеевич},
+  pdfsubject={Доклад на защите кандидатской диссертации, МФТИ}
+}
+\begin{document}
+\input{Presentation/00_title}
+\input{Presentation/01_methods}
+\input{Presentation/02_results}
+
+\appendix
+\renewcommand{\slidenumber}{Р\insertframenumber}
+\input{Presentation/03_reserve}
+\end{document}

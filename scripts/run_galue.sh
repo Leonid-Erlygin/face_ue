@@ -10,7 +10,7 @@ docker run \
   --rm \
   --init \
   -v "$(dirname "$PWD"):/app" \
-  --gpus '"device=1"' \
+  --gpus '"device=2"' \
   -w /app \
   "${USER}_$(basename "$(dirname "$PWD")")" \
-  python3 experiments/evirisk_full_suite.py --out /app/outputs/evirisk_full_prr_galue_vmf
+  python3 experiments/evirisk_full_suite.py --supplementary full --out /app/outputs/evirisk_v14_1_full

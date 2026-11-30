@@ -1,0 +1,42 @@
+% Title page layout from the supplied v13 presentation.
+\begin{frame}[plain]
+\pdfbookmark[1]{Основной доклад}{talk}
+\pdfbookmark[2]{1. Тема диссертации}{slide-1}
+\begin{tikzpicture}[remember picture,overlay]
+ \node[anchor=north west,inner sep=0pt] at ([xshift=9mm,yshift=-8mm]current page.north west)
+   {\includegraphics[width=18mm]{images/logo.png}};
+ \node[anchor=north,align=center,text=Ink,text width=147mm,inner sep=0pt]
+   at ([xshift=7mm,yshift=-8mm]current page.north)
+   {\fontsize{10.5}{12.8}\selectfont Московский физико-технический институт\\
+    (национальный исследовательский университет)};
+ \draw[Line,line width=.45pt]
+   ([xshift=9mm,yshift=-21mm]current page.north west)--
+   ([xshift=-9mm,yshift=-21mm]current page.north east);
+ \node[anchor=north,align=center,text=Muted,inner sep=0pt]
+   at ([yshift=-23mm]current page.north)
+   {\fontsize{8.5}{10}\selectfont Доклад на защите диссертации · совет ФПМИ.1.2.1.032};
+ \node[anchor=north,align=center,text=Ink,inner sep=0pt]
+   at ([yshift=-29mm]current page.north)
+   {\fontsize{13}{15.5}\selectfont Ерлыгин Леонид Алексеевич};
+ \node[anchor=north,align=center,text=Ink,text width=174mm,inner sep=0pt]
+   at ([yshift=-39mm]current page.north)
+   {\fontsize{20.5}{25}\selectfont
+    Методы комплексной оценки неопределённости\\[.2mm]
+    для систем открытого распознавания};
+ \node[anchor=north,align=center,text=Ink,text width=174mm,inner sep=0pt]
+   at ([yshift=-63mm]current page.north)
+   {\fontsize{10.5}{12.8}\selectfont
+    Диссертация на соискание учёной степени кандидата технических наук};
+ \node[anchor=north,align=center,text=Ink,text width=174mm,inner sep=0pt]
+   at ([yshift=-74mm]current page.north)
+   {\fontsize{10.5}{12.8}\selectfont
+    Специальность 1.2.1 --- «Искусственный интеллект и машинное обучение»};
+ \node[anchor=north,align=center,text=Ink,text width=174mm,inner sep=0pt]
+   at ([yshift=-88mm]current page.north)
+   {\fontsize{10}{12}\selectfont
+    Научный руководитель: Зайцев Алексей Алексеевич, к.ф.-м.н.};
+ \node[anchor=south,align=center,text=Muted,inner sep=0pt]
+   at ([yshift=4.5mm]current page.south)
+   {\fontsize{10}{12}\selectfont Долгопрудный --- 23 декабря 2026 года};
+\end{tikzpicture}
+\end{frame}

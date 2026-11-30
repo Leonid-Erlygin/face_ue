@@ -26,7 +26,9 @@ from experiments.mprisk_evidence.risk_model_selection import (
 
 
 from experiments.evirisk_whale_diagnostics import model_fit, error_counts, geometry, record
-from experiments.evirisk_suite import supplementary
+from experiments.evirisk_suite import supplementary, PROTOCOL_VERSION
+from experiments.evirisk_suite.operating_point import point_predictions, galue_temperature
+from experiments.evirisk_suite.native_precision import native_risk_score
 
 
 def galue_uncertainty(point_eval):
@@ -68,7 +70,7 @@ def run(args,out,tables,state):
             audit=audit_inputs(cfg,data,out/'input_checks'/(label+'.json'),args.seed)
             state['warnings'].extend(label+': '+w for w in audit['warnings'])
     state['dataset']=args.dataset
-    state['protocol']='evirisk-full-validation-prr-1.0'
+    state['protocol']=PROTOCOL_VERSION
     if val.d!=test.d:raise ValueError('Validation/test embedding dimensions differ')
     val.source['audit_split']='validation';test.source['audit_split']='test'
     write_json(out/'data_manifest.json',dict(validation=val.metadata(),test=test.metadata(),
@@ -88,7 +90,7 @@ def run(args,out,tables,state):
     write_json(out/'probability_model_fit.json',dict(parameters=asdict(pars_nll),fit=fit,point_parameters=asdict(point),point_fit=pfit,
         parameters_role='NLL incumbent/candidate generation only; final parameters are in fpir_*/selected_probability_model.json',
         reused_from=reused_from,probability_selection=args.probability_selection))
-    for model,rep in [('NLL candidate-generation incumbent',fit),('GalUE',pfit)]:
+    for model,rep in [('NLL candidate-generation incumbent',fit),('Point-vMF NLL control',pfit)]:
         if rep.get('selected_at_boundary'):state['warnings'].append(model+': selected likelihood fit is at a configured boundary')
         for row in rep.get('coordinate_slices',[]):tables.add('validation_parameter_slices',row,model=model)
     median=float(np.median(val.kappa[parts['fit']]))
@@ -96,12 +98,40 @@ def run(args,out,tables,state):
                  probability_selection=args.probability_selection,probability_fit_reused_from=reused_from,
                  recognition_protocol='empirical FPIR on test unknowns for benchmark only; no deployment calibration guarantee',
                  score_tuning='historical logit' if args.legacy_weight_tuning else 'validation PRR; label-free precise weighted-loss ordering at inference')
+    gal_T,gal_T_source=galue_temperature(core,args.dataset)
+    gal_density=getattr(args,'galue_density','vMF')
     for far in args.fpirs:
         print(f'[Full suite] FPIR={far:g}',flush=True)
         case=out/f'fpir_{far:g}';case.mkdir(exist_ok=True);context=dict(dataset=args.dataset,target_fpir=far,seed=args.seed,beta=args.beta)
         tv,rv=empirical_threshold(np.asarray(cv).max(1)[parts['fit']][val.targets[parts['fit']]==0],far)
         tt,rt=empirical_threshold(np.asarray(ct).max(1)[test.targets==0],far)
         av=actions_at_threshold(cv,tv);at=actions_at_threshold(ct,tt)
+        # Point-posterior concentration is an operating-point parameter, NOT
+        # the likelihood-fit parameter of the independent evidence-risk model.
+        op_cache={}
+        def operating_point(kind,label):
+            key=(kind,label)
+            if key not in op_cache:
+                c,data,ids=(cv,val,parts['fit']) if label=='validation' else (ct,test,np.arange(test.n))
+                op_cache[key]=fit_reference(c[ids],data.targets[ids],far,args.beta,data.d,kind,
+                                           alignment_scores=np.asarray(c).max(1))
+                op_cache[key].update(fit_split='validation-fit' if label=='validation' else 'test',
+                                     fit_indices=ids.tolist(),test_labels_used_for_fpir_only=label=='test')
+            return op_cache[key]
+        gval=operating_point(gal_density,'validation');gtest=operating_point(gal_density,'test')
+        gpv=point_predictions(cv,gval['gallery_kappa'],args.beta,val.d,gal_density,gal_T)
+        gpt=point_predictions(ct,gtest['gallery_kappa'],args.beta,test.d,gal_density,gal_T)
+        for label,gp,a,op in [('validation',gpv,av,gval),('test',gpt,at,gtest)]:
+            if not np.array_equal(gp['actions'],a):
+                raise AssertionError('GalUE MAP decisions differ from the common recognizer: '+label)
+            tables.add('operating_point_checks',dict(method='GalUE',split=label,
+                fit_split=op['fit_split'],gallery_kappa=op['gallery_kappa'],temperature=gal_T,
+                density=gal_density,achieved_fpir=op['achieved_posterior_fpir'],
+                unknown_count=op['unknown_count'],requested_acceptances=op['requested_acceptances'],
+                actual_acceptances=op['actual_acceptances'],action_mismatches=0),**context)
+        write_json(case/'GalUE_fit.json',dict(validation=gval,test=gtest,temperature=gal_T,
+            temperature_source=gal_T_source,density=gal_density,score='1 - max posterior probability',
+            training='separate validation-fit/test FPIR matching, not NLL; weights/temperature never selected on test PRR'))
         hashes={'validation':digest_array(av),'test':digest_array(at)}
         write_json(case/'reference_decisions.json',dict(validation=rv,test=rt,action_hashes=hashes,test_threshold_uses_test_unknown_labels=True))
         for label,data,a,ix in [('fit',val,av,parts['fit']),('select',val,av,parts['select']),('audit',val,av,parts['audit']),('test',test,at,np.arange(test.n))]:
@@ -137,23 +167,47 @@ def run(args,out,tables,state):
         tables.add('runtime',dict(seconds=inference_seconds,ms_per_probe=1000*inference_seconds/(val.n+test.n),
             probes=val.n+test.n,d=val.d,K_validation=len(val.gallery),K_test=len(test.gallery),
             scope='selected evidence inference only; excludes encoder, cosine calculation and training'),**context)
+        # The evidence posterior SCORES supplied decisions; it does not define
+        # their FPIR. Its likelihood/PRR-fitted density parameters remain validation-only.
+        for label,p,data,a in [('validation',pv,val,av),('test',pt,test,at)]:
+            unknown=data.targets==0
+            tables.add('evidence_posterior_action_diagnostic',dict(split=label,
+                reference_fpir=float(np.mean(a[unknown]>0)),
+                counterfactual_map_fpir=float(np.mean(p['counterfactual_action'][unknown]>0)),
+                map_reference_disagreements=int(np.count_nonzero(p['counterfactual_action']!=a)),
+                gallery_kappa=pars.gallery_kappa,diagnostic_only=True,
+                role='risk density parameter, not the recognizer operating point'),**context)
         ppointv=evaluate(cv,val.kappa,val.d,point,av,val.targets,table)
         ppointt=evaluate(ct,test.kappa,test.d,point,at,test.targets,table)
         ev,et=pv['log_event_probabilities'],pt['log_event_probabilities']
         write_json(case/'weights.json',dict(EviRisk=wfit,training_indices=ix))
-        write_json(case/'GalUE_fit.json',dict(parameters=asdict(point),fit=pfit,
-            score='1 - max posterior probability over known and unknown classes',
-            density='vMF',training='point-model gallery concentration fitted by validation multiclass NLL'))
         sv,va=precise_cost_score(ev,wfit['raw_weights'],True);st,ta=precise_cost_score(et,wfit['raw_weights'],True)
         write_json(case/'rank_precision.json',dict(validation=va,test=ta))
         scoresv={'EviRisk':sv,'EviRisk-1':pv['score_log_odds'],
                   'EviRisk float64-logit diagnostic':cost_log_odds(ev,wfit['raw_weights']),
-                  'GalUE':galue_uncertainty(ppointv),
+                  'GalUE':gpv['uncertainty'],
+                  'Point-vMF validation-NLL control':galue_uncertainty(ppointv),
                   'SCF':-val.kappa,'AccScr':-np.abs(np.asarray(cv).max(1)-tv)}
         scorest={'EviRisk':st,'EviRisk-1':pt['score_log_odds'],
                   'EviRisk float64-logit diagnostic':cost_log_odds(et,wfit['raw_weights']),
-                  'GalUE':galue_uncertainty(ppointt),
+                  'GalUE':gpt['uncertainty'],
+                  'Point-vMF validation-NLL control':galue_uncertainty(ppointt),
                   'SCF':-test.kappa,'AccScr':-np.abs(np.asarray(ct).max(1)-tt)}
+        # One diagnostic isolates the missing-temperature bug. Another retains
+        # the source-density GalUE baseline without silently changing the main
+        # dissertation's vMF specification. Neither is selected by test quality.
+        if gal_T!=1.:
+            scoresv['GalUE T=1 control']=point_predictions(cv,gval['gallery_kappa'],args.beta,val.d,gal_density,1.)['uncertainty']
+            scorest['GalUE T=1 control']=point_predictions(ct,gtest['gallery_kappa'],args.beta,test.d,gal_density,1.)['uncertainty']
+        if core is not None:
+            source_density=str(native_method(core,'GalUE').class_model)
+            if source_density!=gal_density:
+                source_ops={label:operating_point(source_density,label) for label in ['validation','test']}
+                for label,c,data,scores in [('validation',cv,val,scoresv),('test',ct,test,scorest)]:
+                    pred=point_predictions(c,source_ops[label]['gallery_kappa'],args.beta,data.d,source_density,gal_T)
+                    scores['GalUE source-density control']=pred['uncertainty']
+                write_json(case/'GalUE_source_density_control.json',dict(density=source_density,
+                    temperature=gal_T,validation=source_ops['validation'],test=source_ops['test'],diagnostic_only=True))
         # Keep the previous lowest-NLL model as an explicit, equally retuned control.
         if args.probability_selection=='validation-prr':
             oldrow=next(r for r in selection['candidates'] if r['selected_by_nll'])
@@ -165,10 +219,17 @@ def run(args,out,tables,state):
             scoresv['EviRisk NLL-selected unit control']=oldv['score_log_odds']
             scorest['EviRisk NLL-selected unit control']=oldt['score_log_odds']
         # Reuse the exact augmented-score convention of the supplied study.
-        bv=simple_features(cv,val.kappa,tv,beta=args.beta,d=val.d)
-        bt=simple_features(ct,test.kappa,tt,beta=args.beta,d=test.d)
+        from experiments.evirisk_suite.simple_baselines import configured_simple_features
+        bv,bt,temperature_fit=configured_simple_features(
+            core,cv,ct,val.kappa,test.kappa,tv,tt,av,val.targets,ix,beta=args.beta,d=val.d)
+        write_json(case/'simple_baseline_fit.json',temperature_fit)
+        for row in temperature_fit['methods']:
+            tables.add('simple_baseline_temperature',row,fitting_split='validation-select',**context)
         for key in ['MSP','Entropy','Margin']:
             scoresv[key]=bv[key];scorest[key]=bt[key]
+        for key in ['MSP T=1 control','Entropy T=1 control']:
+            if key in bv:
+                scoresv[key]=bv[key];scorest[key]=bt[key]
         cols=['SCF','AccScr','MSP','Margin']
         xv=np.column_stack([bv[k] for k in cols]);xt=np.column_stack([bt[k] for k in cols])
         linear=fit_linear(xv[ix],av[ix],val.targets[ix],args.search_budget,args.seed)
@@ -212,32 +273,79 @@ def run(args,out,tables,state):
         if args.include_holue or args.include_mprisk:
             from experiments.mprisk_evidence.study import fit_holue
             kind=str(native_method(core,'MPRisk raw').get('gallery_prior','power'))
-            vref=fit_reference(cv[parts['fit']],val.targets[parts['fit']],far,args.beta,val.d,kind)
-            tref=fit_reference(ct,test.targets,far,args.beta,test.d,kind)
+            vref=operating_point(kind,'validation')
+            tref=operating_point(kind,'test')
             vl=run_legacy(core,val,far,gallery_kappa=vref['gallery_kappa'],actions_override=av,cosines=cv)
             tl=run_legacy(core,test,far,gallery_kappa=tref['gallery_kappa'],actions_override=at,cosines=ct)
             vl['tau']=tv;tl['tau']=tt
+            vl['fpir_fit_indices']=parts['fit'];tl['fpir_fit_indices']=np.arange(test.n)
+            for label,legacy,op in [('validation',vl,vref),('test',tl,tref)]:
+                parity=legacy['native_parity']
+                if parity['action_disagreements'] or parity['counterfactual_disagreements']:
+                    raise AssertionError('Native MPRisk MAP/reference decisions differ: '+label+' '+str(parity))
+                tables.add('operating_point_checks',dict(method='MPRisk',split=label,
+                    fit_split=op['fit_split'],gallery_kappa=op['gallery_kappa'],temperature=legacy['temperature'],
+                    density=kind,achieved_fpir=op['achieved_posterior_fpir'],
+                    unknown_count=op['unknown_count'],requested_acceptances=op['requested_acceptances'],
+                    actual_acceptances=op['actual_acceptances'],action_mismatches=0),**context)
+                tables.add('native_posterior_parity',dict(method='MPRisk',split=label,**parity),**context)
+            write_json(case/'native_operating_points.json',dict(validation=vref,test=tref))
             if args.include_holue:
                 hv,ht,vh,th,hp=fit_holue(core,val,test,vl,tl,ix,far,case,args.seed,False)
                 write_json(case/'HolUE_fit.json',hp)
                 scoresv['HolUE']=hv;scorest['HolUE']=ht
+                for label,legacy,data,a in [('validation',vh,val,av),('test',th,test,at)]:
+                    op=operating_point(hp['density'],label)
+                    if not np.isclose(legacy['gallery_kappa'],op['gallery_kappa'],rtol=1e-10):
+                        raise AssertionError('HolUE concentration/report mismatch: '+label)
+                    tables.add('operating_point_checks',dict(method='HolUE',split=label,
+                        fit_split=op['fit_split'],gallery_kappa=legacy['gallery_kappa'],
+                        temperature=legacy['temperature'],density=hp['density'],
+                        achieved_fpir=op['achieved_posterior_fpir'],unknown_count=op['unknown_count'],
+                        requested_acceptances=op['requested_acceptances'],actual_acceptances=op['actual_acceptances'],
+                        action_mismatches=int(np.count_nonzero(legacy['native_actions']!=a))),**context)
+                    tables.add('native_posterior_parity',dict(method='HolUE',split=label,
+                        **legacy['native_parity']),**context)
             if args.include_mprisk:
                 native_v=np.column_stack([vl['components'][key] for key in ['r_fa','r_id','r_fr']])
                 native_t=np.column_stack([tl['components'][key] for key in ['r_fa','r_id','r_fr']])
-                nw3=fit_native_component_weights(native_v[ix],av[ix],val.targets[ix],args.search_budget,args.seed)
+                le_v=vl['components']['log_event_probabilities'];le_t=tl['components']['log_event_probabilities']
+                ln_v,ln_t=vl['log_nonspecificity'],tl['log_nonspecificity']
+                precise=getattr(args,'mprisk_ranking','precise')=='precise'
+                options=dict(log_events=le_v[ix],log_nonspecificity=ln_v[ix]) if precise else {}
+                nw3=fit_native_component_weights(native_v[ix],av[ix],val.targets[ix],args.search_budget,args.seed,**options)
                 nv4=np.column_stack((native_v,vl['r_ns']));nt4=np.column_stack((native_t,tl['r_ns']))
                 nw4=fit_native_component_weights(nv4[ix],av[ix],val.targets[ix],args.search_budget,args.seed,
-                                                 include=[nw3['raw_weights']+[0.]])
-                scoresv['MPRisk reference (retuned 3)']=native_v@nw3['raw_weights']
-                scorest['MPRisk reference (retuned 3)']=native_t@nw3['raw_weights']
-                scoresv['MPRisk reference (retuned 4)']=nv4@nw4['raw_weights']
-                scorest['MPRisk reference (retuned 4)']=nt4@nw4['raw_weights']
+                                                 include=[nw3['raw_weights']+[0.]],**options)
+                for count,weights,xv,xt in [(3,nw3,native_v,native_t),(4,nw4,nv4,nt4)]:
+                    name=f'MPRisk reference (retuned {count})'
+                    for label,legacy,e,ln,a,x,scores in [
+                        ('validation',vl,le_v,ln_v,av,xv,scoresv),('test',tl,le_t,ln_t,at,xt,scorest)]:
+                        raw=x@weights['raw_weights']
+                        order,audit=native_risk_score(e,a,ln,weights['raw_weights'],True)
+                        scores[name]=order if precise else raw
+                        scores[f'MPRisk float64 same-weights control ({count})']=raw
+                        # Numeric fusion features MUST NOT be batch-dependent ranks.
+                        legacy[f'raw_fusion_score_{count}']=raw
+                        tables.add('mprisk_precision',dict(split=label,components=count,
+                            raw_distinct=int(len(np.unique(raw))),precise_distinct=int(len(np.unique(order))),
+                            high_precision_rows=audit['high_precision_rows'],primary_encoding='precise' if precise else 'raw',
+                            comparison='same weights, same probability model, same fixed actions'),**context)
                 write_json(case/'MPRisk_reference_fit.json',dict(three=nw3,four=nw4,training_indices=ix.tolist(),
                     gallery_density=kind,temperature=vl['temperature'],validation_gallery_kappa=vl['gallery_kappa'],
                     test_gallery_kappa=tl['gallery_kappa'],same_reference_actions=True,
-                    note='Original M=0 components, freshly tuned on the common validation subset; not a new copy of paper table values.'))
+                    ranking_encoding='precise same-loss order' if precise else 'raw float64 sum',
+                    note='Native M=0 probabilities and original NS penalty; fresh shared-validation tuning. No claim of paper-table reproduction.'))
+                for label,legacy,a,data in [('validation',vl,av,val),('test',tl,at,test)]:
+                    np.savez_compressed(case/(label+'_mprisk_components.npz'),
+                        log_events=legacy['components']['log_event_probabilities'],
+                        log_nonspecificity=legacy['log_nonspecificity'],actions=a,
+                        native_actions=legacy['native_actions'],targets=data.targets,
+                        template_ids=data.template_ids.astype(str),
+                        r_fa=legacy['components']['r_fa'],r_id=legacy['components']['r_id'],
+                        r_fr=legacy['components']['r_fr'],r_ns=legacy['r_ns'])
             # HolUE/MPRisk retain their published power-spherical internals.
-            # The GalUE baseline in this suite is the vMF point model above,
+            # The GalUE baseline is the split-FPIR-matched point model above,
             # matching the GalUE formulation used in the dissertation.
         if args.synthetic:
             # Native stand-ins exercise the interface only; never label them as
@@ -263,7 +371,10 @@ def run(args,out,tables,state):
             role=np.full(data.n,'test',dtype='U8')
             if label=='validation':
                 for key,ids in parts.items():role[ids]=key
-            np.savez_compressed(case/(label+'.npz'),actions=a,targets=data.targets,template_ids=data.template_ids.astype(str),
+            gp=gpv if label=='validation' else gpt
+            np.savez_compressed(case/(label+'.npz'),actions=a,targets=data.targets,
+               galue_actions=gp['actions'],galue_uncertainty_log_odds=gp['uncertainty_log_odds'],
+               template_ids=data.template_ids.astype(str),
                subject_ids=data.probe_ids.astype(str),gallery_ids=data.gallery_ids.astype(str),kappa=data.kappa,
                role=role,score_names=np.array(list(scores)),scores=np.column_stack(list(scores.values())),**p)
         write_json(case/'status.json',dict(status='complete',parameters=asdict(pars),

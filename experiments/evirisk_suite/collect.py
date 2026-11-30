@@ -43,7 +43,7 @@ def collect(root,jobs,completed):
         avg=test.groupby(['dataset','seed','method'])['prr_f1'].agg(['mean','count']).reset_index()
         avg.rename(columns={'mean':'mean_over_operating_points','count':'operating_points'}).to_csv(target/'mean_prr_by_dataset_seed.csv',index=False)
         comparisons=[]
-        for method in ['HolUE','MPRisk reference (retuned 3)','MPRisk reference (retuned 4)','Lin-All+E','EviRisk NLL-selected control']:
+        for method in ['GalUE','HolUE','MPRisk reference (retuned 3)','MPRisk reference (retuned 4)','Lin-All+E','EviRisk NLL-selected control']:
             pair=primary.merge(test[test.method==method],on=['dataset','seed','target_fpir'],suffixes=('_e','_other'))
             for _,r in pair.iterrows():
                 delta=r.prr_f1_e-r.prr_f1_other
@@ -77,7 +77,7 @@ def collect(root,jobs,completed):
         estimator_split_and_fitting_seeds=sorted(set(j['seed'] for j in jobs)),
         encoder_retrained=False,
         fpir_points_are_independent_repeats=False,selected_best_test_seed=False,
-        holdout_note='Protocol was revised after retrospective Whale debugging; no untouched-holdout claim for Whale.')
+        holdout_note='Protocol was revised after retrospective Whale and IJB debugging; these are not untouched holdouts.')
     write_json(root/'coverage.json',report)
     (root/'RESULTS_README.md').write_text('''# EviRisk full-suite results
 
@@ -100,11 +100,24 @@ retain the opposite, explicitly named comparator-minus-EviRisk orientation).
 `runs/seed_*/DATASET/fpir_*/`: exact selected models, costs, calibration/fusion
 fits, indices, scores, labels and probability diagnostics for replay.
 
-The benchmark uses unknown test labels to set target-FPIR thresholds, as in the
-source protocol. These labels are not used for probability-model/cost fitting.
-This is not a prospective deployment-threshold guarantee. SCF exports without
+The benchmark uses unknown test membership to set target-FPIR thresholds AND
+point/native gallery concentrations separately on test. Concentration is matched
+by golden-section FPIR search plus a deterministic shared-boundary refinement.
+It is NOT chosen by test PRR/NLL/known-identity accuracy. EviRisk's distinct
+likelihood-fit density parameters, cost weights, calibration and fusion remain
+validation-only. EviRisk evaluates the same fixed recognizer actions, not its
+counterfactual posterior MAP classifier. This is not a prospective deployment
+threshold guarantee. See operating_point_checks.csv and GalUE_fit.json.
+MPRisk includes same-weights float64 controls and saved event logs to distinguish
+arithmetic effects from posterior/validation-protocol effects. SCF exports without
 sample IDs retain the source pipeline's row-order assumption. Audit estimates
 for small-class datasets are conditional on those represented classes.
+
+MSP (and Entropy when requested by its source config) restores validation-select
+error-AUROC temperature calibration. Test uses that same T. Uncalibrated controls
+are separate; simple_baseline_fit.json records indices, bounds and temperatures.
+The post-hoc source-recipe MPRisk replay is a DIFFERENT validation-access control;
+it is not a replacement for the main equal-selection-access comparison.
 
 No test subsampling, no best-test-seed selection, no stale table mixing.
 Scratch cosine matrices and incomplete old attempts are excluded from the ZIP.

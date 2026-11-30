@@ -1,271 +1,119 @@
-# EviRisk full dissertation rerun
+# Пересчёт OSR: split-FPIR v14
 
-This incremental patch applies **after `evirisk_whale_prr_selection.patch` and the
-v12 verification patch**, from the original repository root `/app`. It adds a
-full-suite driver; it does not replace the evidence formula or overwrite the
-original paper experiments. It is based on the source snapshot returned with the
-successful Whale PRR-selection run.
+Патч подготовлен по `combined.txt(7).zip`. Внутренний `combined.txt` в версиях (6) и (7) совпадает побайтно: SHA-256 `6ccf7f407331102543c4be9564dbacd60b95980d91e60969aba675ab14394916`.
 
-## Apply and run
+Это обновление экспериментального кода, а не новый текст диссертации. Числа, проценты и выводы о превосходстве методов здесь не заменены прогнозами. Правки автореферата сохранены в отдельном списке для следующего прохода.
 
-```bash
-cd /app
-patch --dry-run -p1 < evirisk_full_suite.patch
-patch -p1 < evirisk_full_suite.patch
-python experiments/evirisk_full_suite.py --check-inputs
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-python experiments/evirisk_full_suite.py \
-  --out /app/outputs/evirisk_full_prr
-```
+## 1. Что изменено
 
-The final archive is **`/app/outputs/evirisk_full_prr.zip`**. Return the entire ZIP,
-not only the summary CSV. An adjacent SHA-256 checksum is also written. Failed
-runtime jobs produce an explicitly incomplete archive with logs; a failing static
-input check starts no experiments. Existing exports, source metadata, old
-experiment outputs and native pooling caches are not overwritten.
+**GalUE.** Вместо одного point-vMF параметра, подобранного по validation NLL и перенесённого во все FPIR-точки, для каждой точки отдельно вычисляются `kappa_G_val` и `kappa_G_test`. При подборе используется принадлежность к вне-галерейным объектам соответствующей выборки, а не PRR, ошибка идентификации или test NLL. На validation концентрация подбирается на части `fit`, затем используется на `select` и `audit`; это сохраняет исходное разделение validation. На test используется test operating point.
 
-Resume using **the same arguments**, plus `--resume`:
+Восстановлена температура GalUE из `dataset_name_to_T_scale` с тем же приоритетом, что в исходном `mprisk_core_experiments.py`. Температуры MPRisk/HolUE не заменяются температурой GalUE: они берутся из их собственных конфигураций.
 
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-python experiments/evirisk_full_suite.py \
-  --out /app/outputs/evirisk_full_prr --resume
-```
+**MPRisk и HolUE.** В присланной версии у MPRisk уже были отдельные val/test концентрации. Теперь все три метода используют единый проверяемый механизм FPIR-согласования. Для HolUE дополнительно проверяется семейство распределений перед переиспользованием концентрации MPRisk. Код проверяет не только количество ложных принятий, но и совпадение всех решений с общим распознавателем.
 
-Resume verifies completed-job checksums, source code, settings, versions, and input
-file signatures. It skips complete dataset/seed jobs and **restarts an incomplete
-dataset/seed job from its beginning**. It does not append partial operating-point
-tables or use results from another protocol. A `.suite.lock` prevents overlapping
-writers. Remove a stale lock only after confirming no process is still using it.
+**Численная устойчивость MPRisk.** Первичные MPRisk-3/4 ранжируются по устойчивому порядку той же взвешенной суммы исходных компонент. Это не новый риск и не замена NS на новый тип ошибки. При подборе весов применяется тот же устойчивый расчёт, что на test. Сохраняются float64-контроли с теми же весами и журналы численной точности. В модели с четырьмя компонентами остаётся точный кандидат MPRisk-3 с нулевым весом NS. Исправлено сохранение логарифма NS с учётом `kappa_input_scale` исходной модели.
 
-## Scope and paths
+**Контроли.** Старый point-vMF/NLL результат сохранён под именем `Point-vMF validation-NLL control`, а не GalUE. Сохраняются также GalUE с T=1 и, если семейства различаются, GalUE с семейством из исходной конфигурации. Они нужны для объяснения расхождений, а не для выбора лучшего варианта по test.
 
-Nine datasets, 41 operating points per seed, all gallery-G1 probes:
+## 2. Важная граница протокола: EviRisk
 
-| Config dataset identifier | Display name | FPIR grid |
-|---|---|---|
-| `IJBC` | IJB-C | 0.01, 0.05, 0.1, 0.2 |
-| `IJBB` | IJB-B | 0.01, 0.05, 0.1, 0.2 |
-| `whale` | Whale | 0.01, 0.05, 0.1, 0.2 |
-| `large_12k-perspk5` | VoxBlink | 0.01, 0.05, 0.1, 0.2 |
-| `yahoo` | Yahoo Answers | 0.1, 0.2, 0.3, 0.4, 0.5 |
-| `dbpedia` | DBPedia | 0.1, 0.2, 0.3, 0.4, 0.5 |
-| `agnews` | AG News | 0.1, 0.2, 0.3, 0.4, 0.5 |
-| `clinc150` | CLINC150 | 0.1, 0.2, 0.3, 0.4, 0.5 |
-| `pan_test` | PAN-20-AV | 0.1, 0.2, 0.3, 0.4, 0.5 |
+В реализации EviRisk параметр `Parameters.gallery_kappa` относится к конечной вероятностной модели свидетельства о классе. Это не параметр порогового базового распознавателя. Как и раньше, он вместе с масштабом вероятностного представления оценивается/выбирается только на validation. Патч **не** переобучает вероятностную модель EviRisk на test.
 
-The original paths, calibration datasets, pooling conventions, and native baseline
-settings come from:
+Оценки EviRisk, EviRisk-1 и остальных ранжировщиков вычисляются для общих фиксированных решений `actions_at_threshold`. Поэтому у сравниваемых методов один и тот же исходный FPIR и одинаковые ошибки до отказа от части решений. Контрфактический MAP-классификатор самого EviRisk не подменяет эти решения; его отдельный FPIR записан в `evidence_posterior_action_diagnostic.csv`. Он не обязан совпадать с FPIR общего распознавателя.
 
-- `configs/uncertainty_benchmark/mprisk_core_bio_complete.yaml`
-- `configs/uncertainty_benchmark/mprisk_core_text_complete.yaml`
+Таким образом, запрос о split-local концентрации применён к концентрациям, задающим решения GalUE/HolUE/MPRisk. Принудительная test-подстройка **внутренней** модели EviRisk означала бы отдельный вариант метода и другой эксперимент; она намеренно не скрыта внутри этого исправления.
 
-No image/audio encoder or SCF head is retrained. This is an uncertainty-estimator
-rerun over the existing exported representations, using all available test probes.
-The numerical FPIR grid is fixed above, not chosen after looking at scores.
-A missing requested input is an error, not a reason to silently omit a dataset.
+## 3. Поиск κ и достижимый FPIR
 
-Optional path overrides need no source edit:
+Используется исходная функция `utils/golden_section.py::golden_selection_search` с критерием близости фактического FPIR к заданному. При этом есть два явных технических уточнения относительно старого поиска:
 
-```json
-{
-  "whale": {
-    "test_root": "/app/datasets/whale",
-    "validation_root": "/app/datasets/whale_val"
-  },
-  "yahoo": {
-    "test_root": "/app/datasets/text-ident/yahoo",
-    "validation_root": "/your/existing/yahoo-validation"
-  }
-}
-```
+1. Поиск локализуется на высокой ветви концентрации. Граница MAP-решения не глобально монотонна по κ; выбор ветви нельзя поручать PRR. Проверяется диапазон `[1e-6, 1e8]`. Этот диапазон относится к FPIR-параметрам point/native-моделей; CLI `--gallery-kappa-max` по-прежнему относится к validation-fit модели EviRisk.
+2. Эмпирический FPIR ступенчатый. После золотого сечения выполняется детерминированное уточнение границы до середины промежутка между соседними score общего распознавателя. Это численное решение уравнения, без оптимизации по ошибкам/PRR. Используются только сами score, без меток известных классов. Уточнение предотвращает ситуацию, когда FPIR одинаковый, но решения на известных объектах различаются. Сохраняются и кандидат золотого сечения, и окончательная κ.
 
-Pass `--paths-json /app/evirisk_paths.json` to input check, run, and resume. Names of
-exports and metadata still follow the corresponding original `dataset_name`.
-Use the actual existing validation root; the example does not create a new split.
-Alternatively pass full source-compatible `--bio-config` and `--text-config`.
-`--datasets IJBC whale` explicitly runs a subset and is labelled as partial scope.
+Это не обещание побитового воспроизведения произвольной точки плато старого golden-section запуска. Здесь явно зафиксировано правило выбора внутри плато, обеспечивающее общий распознаватель.
 
-## Frozen selection rule
+При `N_unknown` объектах принимается не больше `floor(FPIR_target * N_unknown)` вне-галерейных объектов; одинаковые score на границе не разбиваются по меткам или порядку строк. Поэтому фактический FPIR может немного отличаться от целевого. Он должен совпадать между методами на одном split. При недостижимой границе/неустранимом численном несоответствии код останавливается, а не выдаёт приблизительную модель за согласованную.
 
-1. Read fresh source metadata and reproduce source SCF pooling. Keep the base
-   recognizer directions and decisions fixed across methods.
-2. Split validation into fitting/selection/audit parts using the existing 60/20/20
-   rule. Identity-disjoint splits are used when supported; small-class datasets use
-   the original within-class template split and record that qualification.
-3. Fit the finite-distribution likelihood model on the fitting part with the
-   existing multistart optimizer. Retain every eligible converged candidate,
-   including the original NLL incumbent.
-4. For **each** retained candidate, tune three nonnegative FA/ID/FR weights on the
-   selection part. Unit weights and the original weight alternatives are included.
-5. Choose the probability candidate and weights jointly by selection PRR. NLL is
-   an exact-PRR-tie breaker only. Save the choice before evaluating test predictions.
-6. Report separate audit and test results. Audit/test outcomes are not used to
-   select models, weights, feature standardizers or calibrators.
+## 4. Применение
 
-As in the source benchmark, **unknown test labels set the target-FPIR recognition
-threshold**; validation uses unknown probes in its fitting part. This is an
-operating-point benchmark, not a claim that a validation threshold transfers
-unchanged to deployment. Parameter/weight fitting is otherwise validation-only.
-
-The default fit limit of 3,000 concerns only likelihood-training rows. It does not
-subsample test probes. Three likelihood starts, 250 iterations, probe-scale upper
-bound 100, gallery-concentration upper bound 100,000, beta 0.5, seed 777 and 1,024
-random weight candidates **per converged model** retain the corrected Whale rule.
-The total EviRisk search budget thus depends on the number of eligible models.
-It is explicitly recorded; the suite does not claim identical total search capacity
-for every baseline. Native HolUE architecture/epochs follow the supplied configs.
-
-Optional `--seeds 777 778 779` repeats splitting, estimator fitting and selection
-for every listed seed (123 points); it does not retrain the encoders. All seeds
-are retained, never the seed with the best test result. The default single-seed
-bootstrap is conditional on the fitted estimators, not repeated-training inference.
-
-## One deliberate evaluation-convention update
-
-The default **`seeded-permutation`** tie policy leaves unequal scores unchanged,
-but orders exact ties using a fixed label-independent permutation. It preserves
-the original random and oracle RNG draw sequence, then draws the tie permutation.
-This avoids platform-dependent default-sort changes such as those found in the
-HolUE replay. The policy is identical in model selection, fusion/weight fitting,
-audits, test metrics and bootstrap. It is frozen in `protocol.json`.
-
-No rounded score bins or label-driven tie-breaking are introduced. For a strictly
-historical replay, `--tie-policy legacy` is available, but it must be used for the
-whole run. Do not combine its cells with the default-policy run. Existing tools
-outside this new driver still default to the original legacy policy.
-
-## Methods and coverage
-
-**At all 41 points:**
-
-- Main weighted **EviRisk** and its **EviRisk-1** unit-weight ablation, using the
-  same selected finite-distribution model.
-- The previous NLL-only model-selection control, including its retuned weights.
-- Separate point comparators `GalUE-vMF (NLL; fixed action)` and its weighted
-  variant. They are not relabelled as the native GalUE implementation.
-- Native GalUE, HolUE and MPRisk three/four-component references, with source
-  density/temperature settings. MPRisk references are retuned on the common
-  selection objects; they are not copied publication cells. Text HolUE and MPRisk
-  retain their **different** configured temperatures. Lin-All uses actual HolUE KL
-  features, not MPRisk KL features under another name.
-- SCF, AccScr, MSP, Entropy, Margin, Lin-4, Lin-KL, Lin-All, Lin-All+E, supervised
-  logistic fusion and (full mode) a small supervised MLP fusion. Feature registries,
-  weights, scaling, selected exact-score candidates and training indices are saved.
-  Nested fusion families retain the exact smaller-family candidates and EviRisk.
-- Positive-slope probability calibration `EviRisk-Cal`, trained on a transportable
-  weighted-loss logit, **never on per-batch ordinal ranks**. Main EviRisk ranking is
-  retained; calibrated probabilities are in separate files.
-- Seven nonempty FA/ID/FR component ablations, with unit weights and with the
-  selected costs held fixed. No claim that these fixed ablations are reoptimized.
-- PRR, error AUROC/AUPRC, AURC, rejection/risk-coverage curves, conditional and
-  all-object error-type metrics, posterior NLL/Brier, reliability bins, calibration
-  summaries, paired bootstrap and sampled numerical checks.
-- Constant/shuffled-concentration controls with frozen weights/parameters and
-  unchanged recognizer. Diagnostic only, not test-selected replacement methods.
-
-**At the predeclared FPIR 0.1 on every dataset (full mode):**
-
-- Validation-size study of weights with three resamples. Posterior fixed: this is
-  conditional weight-data efficiency, not end-to-end estimator data efficiency.
-- Probability fit-size studies at 25% and 50%: regenerate multistart candidates
-  and repeat the **PRR** selection procedure, never the discarded NLL-only rule.
-- Fixed-parameter sensitivity to probe scale, class concentration and beta;
-  unknown-background ablation; controlled distribution limits; concentration
-  strata and diagnostic example records. These do not select the main method.
-
-Operating-point and cross-dataset **weight-only transfer** are reported, with
-posterior models locally fitted in the destination. They are not zero-shot
-transfers of the whole probability model. Heavy fit-size/sensitivity experiments
-are intentionally not repeated at every FPIR.
-
-`--supplementary core` omits the FPIR-0.1 heavy studies and MLP comparison. It is a
-reduced diagnostic scope, not the default full dissertation rerun. Earlier HolUE
-MC/encoder-training studies are not rerun by this driver and must retain their
-original provenance; no new raw-input corruption experiments are asserted.
-
-## Outputs
-
-```
-evirisk_full_prr/
-  manifest.json               # complete/incomplete/diagnostic failures
-  protocol.json               # frozen settings, code hash, configs, input signatures
-  coverage.json               # expected and present dataset/seed/FPIR rows
-  numerical_preflight.json
-  source/                     # executable source snapshot
-  tables/                     # aggregated new results ONLY
-    test_prr_wide.csv
-    paired_point_estimates.csv
-    bootstrap.csv
-    probability_calibration.csv
-    component_ablation.csv
-    validation_size_weights.csv
-    probability_fit_size.csv
-    parameter_sensitivity.csv
-    cross_dataset_weights.csv
-  latex/prr_seed_777.tex
-  runs/seed_777/DATASET/
-    input_checks/{validation,test}.json
-    data_manifest.json
-    validation_split.json
-    probability_model_fit.json
-    fpir_0.1/
-      selected_probability_model.json
-      evidence_selection.json
-      weights.json
-      reference_decisions.json
-      validation.npz
-      test.npz
-      validation_probabilities.npz
-      test_probabilities.npz
-      fusion_fit.json
-      fusion_features.npz
-      probability_calibrator.json
-```
-
-All curves and calibration bins needed to regenerate figures are saved. The
-archive includes per-object **scores/probabilities/labels**, not raw embeddings or
-scratch similarity matrices. Class labels/template/subject IDs in output records
-may still be sensitive: return only through the intended research channel.
-
-Bootstrap tables retain the source convention **comparator minus EviRisk**;
-`paired_point_estimates.csv` gives the observed **EviRisk minus comparator**.
-Intervals are conditional paired 95% percentile intervals (200 resamples default);
-small-class fallback is stated per row. No multiple-comparison correction is
-claimed. The audit squared-loss bound is recorded as a conditional diagnostic,
-not certified under identity dependence.
-
-A `complete_with_diagnostic_failures` manifest means all primary points finished
-but at least one supplementary refit failed. Failed diagnostics are explicit and
-are never replaced by old scores. All nine datasets, all primary methods, and the
-relevant supplementary records should be reviewed before updating thesis claims.
-
-Whale is a retrospective debugging case. Repeating it under this frozen rule does
-not turn it into an untouched-holdout experiment. Ranking recovery does not imply
-correct probability calibration or theoretical dominance over every comparator.
-
-## Resource use and tests
-
-Use the existing repository environment. Static check imports actual native
-baseline targets; it does not install packages or download datasets. `--device`
-controls cosine construction; evidence fitting is float64 CPU. Native modules
-retain their source device behaviour (including CUDA auto-detection where used).
-Jobs run sequentially in fresh processes. Disk-backed cosines are scratch files;
-they are removed after successful jobs unless `--keep-cache` is specified, and
-always excluded from the ZIP. Existing dataset caches are not used or modified.
-
-No runtime or dataset-specific performance guarantee is made. The full run refits
-probability models, HolUE and risk/fusion weights; it is materially more work than
-replaying saved Whale predictions.
+Из корня исходного репозитория, содержащего `experiments/`, `evaluation/`, `utils/`, `configs/`:
 
 ```bash
+git apply --check /path/to/osr_split_fpir_v14.patch
+git apply /path/to/osr_split_fpir_v14.patch
 python -m pytest tests/mprisk_evidence -q
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-python experiments/evirisk_full_suite.py --smoke \
-  --out /app/outputs/evirisk_full_smoke
 ```
 
-Smoke creates two generated datasets with reduced budgets, explicitly labelled
-synthetic, and a stand-in for HolUE. It checks execution and packaging, not real
-benchmark quality. The separate test report supplied with the patch records
-additional native-baseline integration checks on generated IJB-format fixtures.
+`/path/to/` — место, куда сохранён патч. Если `git apply --check` не проходит, не применяйте частично через `--reject`: рабочая копия отличается от присланного экспорта. Сохраните локальные изменения и сверьте версию. `git apply` работает и для подходящего дерева файлов без истории коммитов.
+
+Проверка входов и короткая проверка на полностью искусственных данных:
+
+```bash
+python experiments/evirisk_full_suite.py --check-inputs
+python experiments/evirisk_full_suite.py --smoke \
+  --out /app/outputs/evirisk_v14_smoke
+```
+
+Первая команда проверяет наличие файлов/импортов, но не удостоверяет правильность разметки. Проверки порядка строк, исходных данных, вероятностей и FPIR выполняются внутри jobs. Обычный `--smoke` использует искусственные stand-in модели; отдельный integration-тест в pytest дополнительно запускает настоящие native-реализации MPRisk/HolUE и их калибратор на сгенерированных массивах в формате репозитория.
+
+## 5. Рекомендуемая последовательность реального пересчёта
+
+Сначала контроль двух наборов, где обсуждалось большое расхождение со статьёй:
+
+```bash
+python experiments/evirisk_full_suite.py \
+  --datasets IJBC IJBB --fpirs 0.1 --supplementary core \
+  --out /app/outputs/evirisk_v14_ijb_check
+```
+
+Здесь сохранены обычные бюджеты подбора. Не переносите уменьшенные бюджеты из автоматических integration-тестов в диссертационный запуск.
+
+Проверьте `tables/operating_point_checks.csv`: в каждой рабочей точке/выборке одинаковые `achieved_fpir` и нулевые `action_mismatches`. Для validation поле `achieved_fpir` относится к `validation-fit`, что явно указано в `fit_split`, а не ко всей объединённой validation-выборке. Поле `support.csv` позволяет отдельно проверить состав частей fit/select/audit/test.
+
+Затем полный запуск:
+
+```bash
+python experiments/evirisk_full_suite.py \
+  --out /app/outputs/evirisk_v14_full
+```
+
+По умолчанию: девять наборов, 41 точка, seed 777, `--supplementary full`, исходные диссертационные сетки FPIR, без усечения test. Дополнительные эксперименты `full` запускаются в заранее заданной точке FPIR=0.1. Полный запуск включает пересчёт зависимых fusion-моделей, калибраторов, кривых, bootstrap-сравнений и дополнительных проверок — не только замены одной строки GalUE.
+
+Для продолжения **этого же v14 запуска**, с теми же параметрами и входами:
+
+```bash
+python experiments/evirisk_full_suite.py \
+  --out /app/outputs/evirisk_v14_full --resume
+```
+
+Не возобновляйте старые v13 результаты с новым патчем. Не используйте `--resume-audit-fix` для обхода смены протокола. Не объединяйте CSV разных версий вручную. Старые результаты могут оставаться только историческим контролем. Патч поддерживает именно приведённый `evirisk_full_suite.py`; прежние разрозненные entrypoints не являются альтернативными способами получить эту же новую таблицу.
+
+Пересчёт использует существующие SCF-представления и исходные метаданные. Обучение энкодеров или SCF с нуля не требуется только из-за данного исправления. Native template pooling/чтение метаданных выполняется по текущему загрузчику. Если аудит выявит повреждённые/неправильно упорядоченные входы, их надо исправить отдельно.
+
+Пути `/app/outputs/...` соответствуют структуре вашего репозитория. Для другой среды задайте доступный `--out`; входные пути можно переопределить через существующий `--paths-json` или `--bio-config` / `--text-config`.
+
+## 6. Семейства распределений и контроль MPRisk
+
+Основной GalUE по умолчанию остаётся **vMF**, как в присланном диссертационном runner. Патч не меняет семейство скрытно вместе с исправлением κ/T. Если исходная конфигурация GalUE использует power, полный запуск автоматически сохраняет `GalUE source-density control`. Для явно отдельного сравнения существует `--galue-density power`; это не способ выбрать основной метод после просмотра test.
+
+По умолчанию `--mprisk-ranking precise` использует устойчивое ранжирование. Строки `MPRisk float64 same-weights control (3)` и `(4)` уже показывают эффект арифметики **при фиксированных весах**. Дополнительный запуск с `--mprisk-ranking raw` повторяет также старый подбор весов в float64; он нужен только для более детальной атрибуции расхождения, а не для основного пересчёта.
+
+Большое расхождение со статьёй нельзя заранее целиком объяснить этим патчем. Если оно сохраняется после проверки κ/T/действий/точности, нужен отдельный reproduction-run с точными настройками статьи: семейство, температура, pooling, состав validation, бюджет поиска весов, FPIR-плато, определение PRR и tie-policy. Новые унифицированные таблицы и исходные таблицы статьи — не автоматически одинаковый протокол.
+
+## 7. Что вернуть для анализа
+
+Верните итоговый ZIP, который создаёт runner, целиком. В нём особенно важны:
+
+- `manifest.json`, `protocol.json`, `method_registry.json`, снимок `source/` и `numerical_preflight.json`;
+- `tables/main_comparison.csv`, `operating_point_checks.csv`, `native_posterior_parity.csv`, `mprisk_precision.csv`, `evidence_posterior_action_diagnostic.csv`;
+- по каждой FPIR-точке: `GalUE_fit.json`, `HolUE_fit.json`, `native_operating_points.json`, `MPRisk_reference_fit.json`, `reference_decisions.json`, параметры/веса EviRisk;
+- `validation.npz`, `test.npz`, `validation_mprisk_components.npz`, `test_mprisk_components.npz`, манифесты входов и разбиения.
+
+Результаты нужны независимо от того, улучшатся ли показатели. Ни одно правило подбора/принятия патча не требует выигрыша EviRisk или другого конкретного метода.
+
+## 8. Локальная проверка патча
+
+Проверены применение к восстановленному исходному дереву, синтаксис, unit/regression-тесты, полный native-format integration-run с дополнительными экспериментами и повторный `--resume` того же запуска. Подробности и фактические журналы — в `VALIDATION.json` и `logs/` сопровождающего архива.
+
+Реальных биометрических/аудио/текстовых SCF-массивов в переданных файлах нет. Все локальные тестовые данные сгенерированы; это проверка кода, а не новые PRR для диссертации и не воспроизведение статьи.

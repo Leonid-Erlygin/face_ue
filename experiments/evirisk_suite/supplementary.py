@@ -133,7 +133,9 @@ def enrich(args,ctx,case,tables,val,test,cv,ct,parts,pars,pars_nll,fit,table,
         features_v['MPRisk r_ns']=vl['r_ns'];features_t['MPRisk r_ns']=tl['r_ns'];baseline.append('MPRisk r_ns')
         for name in ['MPRisk reference (retuned 3)','MPRisk reference (retuned 4)']:
             if name in sv:
-                features_v[name]=sv[name];features_t[name]=st[name];baseline.append(name)
+                count=3 if name.endswith('(retuned 3)') else 4
+                features_v[name]=vl.get(f'raw_fusion_score_{count}',sv[name])
+                features_t[name]=tl.get(f'raw_fusion_score_{count}',st[name]);baseline.append(name)
     fits={}
     if vl is not None:
         cols=['HolUE KL1','HolUE KL2']

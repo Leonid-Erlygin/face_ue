@@ -1,7 +1,8 @@
 """Read-only replay and protocol diagnostics for the September sanity revision.
 
-Archive contents are data, never imported code. No labels from the test split
-are used for fitting or for selecting an evidence parameter.
+Archive contents are data, never imported code. Test unknown membership can
+set the explicitly declared retrospective FPIR operating point. It is never
+used for PRR/NLL fitting or for selecting an evidence-risk parameter.
 """
 from __future__ import annotations
 from pathlib import Path, PurePosixPath
@@ -187,34 +188,14 @@ def reference_log_ratio(cosines,kappa,d,kind):
     raise ValueError('Unknown reference density: '+str(kind))
 
 
-def fit_reference(c,targets,far,beta,d,kind):
-    """Order-statistic operating point, with deterministic high-branch matching.
+def fit_reference(c,targets,far,beta,d,kind,*,alignment_scores=None):
+    """Split-local golden-section FPIR matching, with an audited shared boundary.
 
-    Unknown labels are used only on the declared operating-point fit split.
-    Concentration matching affects historical probability baselines, not the
-    threshold decisions: those are always evaluated directly in cosine space.
+    This is benchmark operating-point calibration. Never use test PRR, known
+    identity labels or error labels to choose a concentration/branch.
     """
-    from scipy.optimize import brentq, minimize_scalar
-    tau,report=empirical_threshold(np.max(c,axis=1)[np.asarray(targets)==0],far)
-    K=c.shape[1];offset=np.log((1-beta)/(beta*K))
-    def margin(z):return float(reference_log_ratio(tau,np.exp(z),d,kind)+offset)
-    grid=np.linspace(0,np.log(1e8),1024);values=np.array([margin(v) for v in grid]);roots=[]
-    for j in range(len(grid)-1):
-        if values[j]==0:roots.append(float(np.exp(grid[j])))
-        elif values[j]*values[j+1]<0:roots.append(float(np.exp(brentq(margin,grid[j],grid[j+1],xtol=1e-13))))
-    if values[-1]==0:roots.append(float(np.exp(grid[-1])))
-    found=bool(roots)
-    if found:k=max(roots)
-    else:
-        ix=int(np.argmin(abs(values)));lo=grid[max(0,ix-1)];hi=grid[min(len(grid)-1,ix+1)]
-        res=minimize_scalar(lambda z:abs(margin(z)),bounds=(lo,hi),method='bounded')
-        k=float(np.exp(res.x))
-    report.update(gallery_kappa=k,exact_kappa_root_found=found,matching_roots=roots,
-                  matching_log_margin=margin(np.log(k)),matching_bracket=[1.,1e8],
-                  root_selection='largest exact root in fixed bracket; no PRR or test accuracy selection',
-                  actions_source='empirical cosine threshold, not a rounded posterior argmax',
-                  probability_baseline_approximation=not found)
-    return report
+    from experiments.evirisk_suite.operating_point import fit_gallery_at_fpir
+    return fit_gallery_at_fpir(c,targets,far,beta,d,kind,alignment_scores=alignment_scores)
 
 
 def model_limit_diagnostics(tables,name,c,k,d,targets,parts,pars,table,seed):

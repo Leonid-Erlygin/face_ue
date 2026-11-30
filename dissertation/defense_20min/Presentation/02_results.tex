@@ -1,0 +1,182 @@
+% Slides 8--12. Source references use the 182-page dissertation.
+% The tables, columns and panels follow the layouts of the v13 presentation.
+\begin{frame}[t]{Методы оценивают одни и те же решения}
+\pdfbookmark[2]{8. Протокол эксперимента}{slide-8}
+\body
+Девять наборов изображений, аудио и текстов. Каждая из 41 рабочей точки задаётся набором и уровнем FPIR.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.59\textwidth}
+\head{Роли частей данных}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabularx}{\linewidth}{@{}p{1.2cm}Y@{}}
+\toprule
+Часть & Использование\\
+\midrule
+Fit & Оценить параметры вероятностной модели.\\
+Select & Выбрать модель и три неотрицательных веса по валидационному PRR.\\
+Audit & Проверить выбранную модель.\\
+Test & Сравнить оценки на одних и тех же исходных решениях.\\
+\bottomrule
+\end{tabularx}
+\end{column}
+\begin{column}{.37\textwidth}
+\head{Рабочая точка}
+FPIR — доля неизвестных объектов, которым система присвоила известную метку.
+\gap
+Базовый порог согласован с FPIR отдельно на fit и test. На тесте для этого известна принадлежность к неизвестным классам.
+\end{column}
+\end{columns}
+\par\vspace{2mm}
+\begin{insight}\compact
+Для шести наборов выборки разделены по идентичностям. Для Yahoo Answers, AG News и CLINC150 использованы разные шаблоны внутри одних и тех же классов.
+\end{insight}
+\sourcecaption{Диссертация, с. 83–88.}
+\end{frame}
+
+% The original v13 plot of the four rejection curves is included verbatim.
+\begin{frame}[t]{На IJB-C PRR вырос с 0,808 у HolUE до 0,835 у EviRisk}
+\pdfbookmark[2]{9. Кривая исключения на IJB-C}{slide-9}
+\body
+\head{IJB-C: идентификация лиц, исходная FPIR $0{,}1$}
+\par\vspace{.3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.74\textwidth}
+\includegraphics[width=\linewidth]{Presentation/assets/ijbc_rejection_wide.pdf}
+\end{column}
+\begin{column}{.23\textwidth}
+\compact
+\head{PRR при исключении до 50\%}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+Метод & PRR\\
+\midrule
+EviRisk & {\bfseries 0,835}\\
+HolUE & 0,808\\
+GalUE & 0,728\\
+MPRisk-4 & 0,341\\
+\bottomrule
+\end{tabular*}
+\par\vspace{2mm}
+\compact
+Все методы начинают с одинакового $F_1$ и ранжируют одни и те же решения.
+\end{column}
+\end{columns}
+\par\vspace{.5mm}
+\begin{insight}\compact
+PRR нормирует площадь под кривой относительно случайного порядка ($0$) и эталона «сначала ошибки» ($1$). Кривые HolUE и EviRisk пересекаются.
+\end{insight}
+\end{frame}
+
+\begin{frame}[t]{EviRisk выше HolUE по PRR на девяти наборах}
+\pdfbookmark[2]{10. Парные интервалы на девяти наборах}{slide-10}
+\body
+Разность $\Delta=\mathrm{PRR}_{\mathrm{EviRisk}}-\mathrm{PRR}_{\mathrm{HolUE}}$ при фиксированной рабочей точке FPIR $0{,}1$.
+\par\vspace{1.5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.60\textwidth}
+\pgfplotstableread[col sep=comma]{Presentation/data/paired_intervals.csv}\pairedintervals
+\begin{tikzpicture}
+\begin{axis}[
+    prrplot,width=.90\linewidth,height=5.65cm,
+    xmin=-.024,xmax=.225,xtick={0,.05,.10,.15,.20},
+    ymin=-.45,ymax=8.45,y dir=reverse,
+    ytick={0,1,2,3,4,5,6,7,8},yticklabels from table={\pairedintervals}{dataset},
+    xlabel={Разность PRR},ylabel={},
+    axis x line*=bottom,axis y line*=left,
+    ymajorgrids=false,xmajorgrids=true,grid style={Line!55},
+    tick label style={font=\fontsize{8.8}{10}\selectfont,
+                     /pgf/number format/fixed,/pgf/number format/use comma}]
+\addplot[GreyA,thin,no marks] coordinates {(0,-.42) (0,8.42)};
+\addplot+[only marks,mark=*,mark size=1.9pt,
+          color=PlotEviRisk,mark options={fill=PlotEviRisk},
+          error bars/.cd,x dir=both,x explicit,
+          error bar style={line width=.8pt},error mark options={mark size=2pt}]
+         table[x=delta,y expr=\coordindex,
+               x error plus expr={\thisrow{high}-\thisrow{delta}},
+               x error minus expr={\thisrow{delta}-\thisrow{low}}]{\pairedintervals};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{.36\textwidth}
+\head{Парные интервалы}
+Точка показывает наблюдаемую разность PRR, отрезок — 95\%-ный интервал по 200 парным bootstrap-выборкам.
+\gap
+На шести из девяти наборов интервал целиком выше нуля. На IJB-B, CLINC150 и PAN-20-AV он включает нуль.
+\end{column}
+\end{columns}
+\begin{insight}\compact
+Галерея, модели и рабочая точка фиксированы. Интервалы построены для отдельных сравнений без поправки на множественность.
+\end{insight}
+\sourcecaption{Диссертация, табл. 23, с. 134.}
+\end{frame}
+
+\begin{frame}[t]{Преимущество зависит от рабочей точки}
+\pdfbookmark[2]{11. Рабочие точки и контрпример}{slide-11}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.53\textwidth}
+\head{Сравнение по 41 рабочей точке}
+\compact
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+& \multicolumn{3}{c}{PRR у EviRisk}\\
+Метод & Выше & Равен & Ниже\\
+\midrule
+GalUE & {\bfseries 32} & 0 & 9\\
+HolUE & {\bfseries 32} & 0 & 9\\
+MPRisk-4 & {\bfseries 26} & 0 & 15\\
+Lin-All+E & 11 & 9 & 21\\
+\bottomrule
+\end{tabular*}
+\par\vspace{2mm}
+\body
+Lin-All+E объединяет несколько признаков, включая оценки EviRisk.
+\end{column}
+\begin{column}{.43\textwidth}
+\head{Пример на AG News}
+\compact
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+Метод & PRR при FPIR $0{,}1$\\
+\midrule
+MPRisk-4 & {\bfseries 0,584}\\
+EviRisk & 0,492\\
+HolUE & 0,350\\
+\bottomrule
+\end{tabular*}
+\par\vspace{2mm}
+\body
+При повышении FPIR от $0{,}2$ до $0{,}5$ на этом наборе HolUE опережает EviRisk.
+\end{column}
+\end{columns}
+\par\vspace{3mm}
+\begin{insight}\compact
+Рабочие точки внутри одного набора зависимы. Число преимуществ описывает диапазон режимов, где наблюдался эффект.
+\end{insight}
+\sourcecaption{Диссертация, табл. 16–18, с. 124–125.}
+\end{frame}
+
+\begin{frame}[t]{Положения, выносимые на защиту}
+\pdfbookmark[2]{12. Положения на защиту}{slide-12}
+\body
+\renewcommand{\arraystretch}{1.34}
+\begin{tabularx}{\linewidth}{@{}p{2.3cm}Y@{}}
+\toprule
+Результат & Положение\\
+\midrule
+GalUE & При условиях теоремы 2.1 смешанная модель воспроизводит косинусно-пороговое решение.\\[.7mm]
+HolUE & Два информационных признака учитывают разброс представления и неоднозначность галереи при принятии и отклонении.\\[.7mm]
+EviRisk & Вероятности трёх типов ошибок дают условный риск действия. Для vMF получена явная формула. Установлена граница влияния ошибки модели на риск отбора.\\[.7mm]
+Эксперимент & При FPIR $0{,}1$ EviRisk выше HolUE по PRR на девяти наборах. Во всём диапазоне преимущество наблюдается в 32 из 41 рабочей точки.\\
+\bottomrule
+\end{tabularx}
+\par\vspace{1.5mm}
+\begin{insight}\compact
+Личный вклад включает постановку задачи, разработку трёх методов, математические выводы, реализацию и эксперименты. Центр ИИ Сколтеха использовал HolUE для оценки надёжности классификации текстов.
+\end{insight}
+\sourcecaption{Автореферат, с. 6–8. Публикации и применение — Р7.}
+\end{frame}

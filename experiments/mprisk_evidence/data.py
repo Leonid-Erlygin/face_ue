@@ -254,9 +254,22 @@ def run_legacy(core,data,far,name='MPRisk raw',gallery_kappa=None,actions_overri
         v=risk_from_log_weights(z,actions[lo:lo+128])
         for key,value in v.items():out_components.setdefault(key,[]).append(value)
     components={key:np.concatenate(value) for key,value in out_components.items()}
-    ns=np.asarray(getattr(model,'oog_nonspecificity',np.exp(log_nonspecificity(data.kappa,data.d)))).reshape(-1)
+    # Use the SAME effective probe concentration as the actual native model.
+    # The old adapter forgot kappa_input_scale in its saved log NS.
+    log_ns=log_nonspecificity(data.kappa*float(model.kappa_input_scale),data.d)
+    with np.errstate(under='ignore'):
+        ns=np.exp(log_ns)
+    native_p0=np.asarray(getattr(model,'oog_prob',1-np.asarray(model.mean_probs).sum(1))).reshape(-1)
+    parity=dict(max_p0_error=float(np.max(abs(native_p0-components['p0']))),
+        action_disagreements=int(np.count_nonzero(native_actions!=actions)),
+        counterfactual_disagreements=int(np.count_nonzero(components['counterfactual_action']!=actions)),
+        probe_input_scale=float(model.kappa_input_scale),
+        three_component_mass_error=float(np.max(abs(components['r_fa']+components['r_id']+
+                                                    components['r_fr']-components['risk']))))
+    if parity['max_p0_error']>2e-6 or parity['three_component_mass_error']>1e-10:
+        raise FloatingPointError('Native/reconstructed posterior parity check failed: '+str(parity))
     out=dict(actions=actions,native_actions=native_actions,components=components,r_ns=(actions==0)*components['p0']*ns,
-             log_nonspecificity=log_nonspecificity(data.kappa,data.d),
+             log_nonspecificity=log_ns,native_parity=parity,
              kl1=np.asarray(model.kl_1).reshape(-1),kl2=np.asarray(model.kl_2).reshape(-1),
              gallery_kappa=float(model.gallery_kappa),temperature=float(model.predict_T),gallery_prior=str(model.gallery_prior))
     del model

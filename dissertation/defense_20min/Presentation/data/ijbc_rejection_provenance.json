@@ -1,0 +1,33 @@
+{
+  "source": "images/evirisk_v14_1/IJBC_rejection.pdf",
+  "source_sha256": "44f6f2a7e7f17c84ccace8ecfc7d3cda7d4d4488fc174e3414d1219480b3601a",
+  "source_context": "Dissertation/evirisk_experiments.tex, fig:evirisk/ijbc_curve",
+  "dataset": "IJB-C",
+  "FPIR": 0.1,
+  "x": "Fraction of excluded decisions; shown as a percentage in the restyled plot",
+  "y": "F1 on the retained decisions",
+  "methods": [
+    "EviRisk",
+    "HolUE",
+    "GalUE",
+    "MPRisk-4"
+  ],
+  "points_per_curve": 20,
+  "transformation": "Exact PDF polyline vertices mapped with its axis grid coordinates; no smoothing or new points",
+  "coordinate_caveat": "Recovered coordinates inherit PDF float precision and are not the original raw experiment CSV",
+  "max_axis_fit_error": 1.511340283477658e-08,
+  "areas_recovered_from_pdf": {
+    "EviRisk": 0.4922192116075961,
+    "HolUE": 0.49137222137395925,
+    "GalUE": 0.48885426706289514,
+    "MPRisk-4": 0.4766558343022057
+  },
+  "reported_prr_from_generated_evirisk_full_main_tex": {
+    "EviRisk": 0.835,
+    "HolUE": 0.808,
+    "GalUE": 0.728,
+    "MPRisk-4": 0.341
+  },
+  "raw_curve_csv_available": false,
+  "scope": "Descriptive plot of supplied results only; no experiments were rerun. Do not use recovered values to recompute reported PRR."
+}

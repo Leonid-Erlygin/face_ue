@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run the PRR-selected EviRisk protocol with vMF GalUE on nine datasets / 41 points.
+"""Run EviRisk with split-FPIR GalUE/HolUE/MPRisk on nine datasets / 41 points.
 
 Apply the incremental patch from /app. Then:
   python experiments/evirisk_full_suite.py --check-inputs
-  python experiments/evirisk_full_suite.py --out /app/outputs/evirisk_full_prr
+  python experiments/evirisk_full_suite.py --out /app/outputs/evirisk_split_fpir_v14
 No encoder training; uses the original SCF exports and supplied domain configs.
 """
 from __future__ import annotations
@@ -21,11 +21,17 @@ from experiments.mprisk_evidence.metrics import Metrics
 
 def parse():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--out',default=str(ROOT/'outputs/evirisk_full_prr'))
+    p.add_argument('--out',default=str(ROOT/'outputs/evirisk_split_fpir_v14'))
     p.add_argument('--bio-config',default=str(ROOT/'configs/uncertainty_benchmark/mprisk_core_bio_complete.yaml'))
     p.add_argument('--text-config',default=str(ROOT/'configs/uncertainty_benchmark/mprisk_core_text_complete.yaml'))
     p.add_argument('--paths-json',help='Optional per-dataset test_root/validation_root overrides; no code editing needed.')
     p.add_argument('--datasets',nargs='+',help='Explicit subset only; default is all nine. Subsets are labelled partial scope.')
+    p.add_argument('--fpirs',nargs='+',type=float,default=None,
+                   help='Explicit diagnostic subset; omit for all 41 dissertation operating points.')
+    p.add_argument('--galue-density',choices=['vMF','power'],default='vMF',
+                   help='Keep dissertation vMF default; power is an explicitly labelled alternative run.')
+    p.add_argument('--mprisk-ranking',choices=['precise','raw'],default='precise',
+                   help='Same MPRisk weighted sum; precise removes numerical plateaus, raw reproduces float64 ordering.')
     p.add_argument('--seeds',nargs='+',type=int,default=[777],help='All listed seeds retained, never choose best test seed.')
     p.add_argument('--device',default='cpu',help='cpu, auto, cuda:0: cosine construction only; evidence is float64 CPU.')
     p.add_argument('--beta',type=float,default=.5)
@@ -47,6 +53,9 @@ def parse():
     p.add_argument('--synthetic-n',type=int,default=500)
     p.add_argument('--_worker',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.fpirs is not None and (len(set(a.fpirs))!=len(a.fpirs) or any(not 0<f<1 for f in a.fpirs)):
+        p.error('--fpirs requires distinct finite values in (0,1)')
+    if a.smoke and a.fpirs is not None: p.error('--smoke uses FPIR=0.1; omit --fpirs')
     if a.resume_audit_fix and not a.resume: p.error('--resume-audit-fix requires --resume')
     if not 0<a.beta<1: p.error('beta must be in (0,1)')
     if min(a.fit_iterations,a.search_budget,a.validation_repeats,a.bootstrap)<1: p.error('All budgets must be positive')
@@ -185,7 +194,7 @@ def main():
     state=dict(status='running',protocol=PROTOCOL_VERSION,synthetic=args.smoke,
         args=vars(args),completed_jobs=[],failed_jobs=[],warnings=[],expected_jobs=len(jobs),
         expected_operating_points=sum(len(j['fpirs']) for j in jobs),
-        scope='nine dissertation datasets' if not args.datasets and not args.smoke else 'explicit subset or synthetic smoke',
+        scope='nine dissertation datasets' if not args.datasets and not args.smoke and args.fpirs is None else 'explicit subset or synthetic smoke',
         source_code_sha256=contract['code_sha256'],started_utc=datetime.datetime.now(datetime.timezone.utc).isoformat())
     proc=None;exitcode=0
     def stop(signum,frame): raise KeyboardInterrupt('Received signal '+str(signum))
@@ -205,6 +214,7 @@ def main():
         from experiments.mprisk_evidence.audits import run_audits
         math_audits=run_audits()
         write_json(root/'numerical_preflight.json',dict(checks=math_audits,all_passed=all(x['passed'] for x in math_audits)))
+        if not all(x['passed'] for x in math_audits): raise FloatingPointError('Numerical preflight failed; no experiment jobs started')
         for j in jobs:
             key=job_key(j);dest=root/'runs'/key
             if args.resume and dest.is_dir() and (dest/'completion_inventory.json').is_file() and verify_completed(dest):

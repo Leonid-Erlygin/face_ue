@@ -66,7 +66,25 @@ def fit_holue(core,val,test,vlegacy,tlegacy,select,far,out,seed,synthetic=False)
     import torch
     from omegaconf import open_dict,OmegaConf
     from evaluation.metrics import FrrFarIdent
-    v=run_legacy(core,val,far,'HolUE',vlegacy['gallery_kappa']);t=run_legacy(core,test,far,'HolUE',tlegacy['gallery_kappa'])
+    # Temperature does not change M=0 MAP decisions, but the density family
+    # does. Never silently reuse MPRisk's concentration with another HolUE family.
+    holue_kind=str(native_method(core,'HolUE').gallery_prior)
+    native_rows=[]
+    for data,reference in [(val,vlegacy),(test,tlegacy)]:
+        c=data.mu@data.gallery.T
+        if str(reference['gallery_prior'])==holue_kind:
+            k=reference['gallery_kappa']
+            operating=dict(gallery_kappa=k,reused_density_matched_reference=True)
+        else:
+            ids=np.asarray(reference.get('fpir_fit_indices',np.arange(data.n)),dtype=int)
+            operating=fit_reference(c[ids],data.targets[ids],far,float(native_method(core,'HolUE').beta),
+                                    data.d,holue_kind,alignment_scores=c.max(1))
+            k=operating['gallery_kappa']
+        row=run_legacy(core,data,far,'HolUE',k,actions_override=reference['actions'],cosines=c)
+        if row['native_parity']['action_disagreements'] or row['native_parity']['counterfactual_disagreements']:
+            raise AssertionError('HolUE posterior decisions differ from the shared FPIR recognizer')
+        row['operating_point']=operating;native_rows.append(row)
+    v,t=native_rows
     conf=native_method(core,'HolUE').calibration_transform
     conf=OmegaConf.create(OmegaConf.to_container(conf,resolve=True))
     with open_dict(conf):
@@ -85,7 +103,11 @@ def fit_holue(core,val,test,vlegacy,tlegacy,select,far,out,seed,synthetic=False)
     norm={k:v.detach().cpu().numpy().tolist() if torch.is_tensor(v) else v for k,v in vars(cal).items()
           if k in ['X_mean_val','X_std_val','x_mean','x_std','mean','std','return_mode','use_norm','normalize_kl_by_test']}
     write_json(dest/'normalization.json',norm)
-    return np.asarray(pv),np.asarray(pt),v,t,dict(config=OmegaConf.to_container(conf,resolve=True),training_indices=select.tolist())
+    return np.asarray(pv),np.asarray(pt),v,t,dict(config=OmegaConf.to_container(conf,resolve=True),
+        training_indices=select.tolist(),density=holue_kind,temperature=v['temperature'],
+        validation_gallery_kappa=v['gallery_kappa'],test_gallery_kappa=t['gallery_kappa'],
+        validation_parity=v['native_parity'],test_parity=t['native_parity'],
+        validation_operating_point=v['operating_point'],test_operating_point=t['operating_point'])
 
 
 from experiments.mprisk_evidence.score_updates import score_variants

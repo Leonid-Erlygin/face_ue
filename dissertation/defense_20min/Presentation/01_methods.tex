@@ -1,0 +1,211 @@
+% Slides 2–7. Native layouts and notation from the v13 defense rehearsal.
+% Throughout, source page numbers refer to the submitted, 182-page dissertation.
+
+% 0:35–2:00. Based on Presentation/extended/relevance.tex in v13.
+\begin{frame}[t]{Актуальность: надёжность открытого решения}
+\pdfbookmark[2]{2. Цена ошибочного отклонения}{slide-2}
+\body
+\head{Идентификация лиц на IJB-C}
+При FPIR $0{,}1$ система отклонила $9\,236$ запросов. Среди них $305$ запросов относились к людям, зарегистрированным в галерее. Какие из отклонений стоит проверить в первую очередь?
+\par\vspace{4mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Неопределённость входа}
+По размытому снимку трудно точно определить представление человека. Даже у зарегистрированного человека сходство с его прототипом может оказаться ниже порога.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Неопределённость галереи}
+Даже на чётком снимке представление может оказаться близким сразу к нескольким прототипам. Тогда при принятии возможна ошибка в выборе метки.
+\end{column}
+\end{columns}
+\par\vspace{3mm}
+\begin{insight}
+\head{Цель работы}
+Разработать и обосновать оценку надёжности уже выбранной метки или отклонения, которая учитывает качество входного представления и его сходство с классами галереи.
+\end{insight}
+\sourcecaption{Диссертация, с. 7–10 и табл. 21 на с. 130. FPIR — доля принятых среди неизвестных объектов.}
+\end{frame}
+
+% 2:00–3:45. Based on v13 slides/models_06.tex and slides/models_07.tex.
+\begin{frame}[t]{GalUE: связь вероятностей с пороговым правилом}
+\pdfbookmark[2]{3. GalUE и исходный порог}{slide-3}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.46\textwidth}
+\head{Смешанная модель галереи}
+Каждый известный класс представлен прототипом $g_i$ на единичной сфере. Неизвестные идентичности описаны непрерывным множеством направлений.
+\gap
+При фиксированном представлении $z$ величина $P_i(z)$ — вероятность известной метки $i$, а $P_0(z)$ — суммарная вероятность класса вне галереи.
+\begin{lightpanel}
+\[
+ u_{\mathrm{GalUE}}(x)=1-\max_{0\leq j\leq K}P_j(z(x)).
+\]
+Вероятность выбранного класса зависит от сходства со всеми прототипами.
+\end{lightpanel}
+\end{column}
+\begin{column}{.50\textwidth}
+\head{Теорема 2.1. Связь с базовой системой}
+У известных классов равны априорные вероятности. Их распределения фон Мизеса--Фишера (vMF) имеют общую концентрацию $\kappa_G>0$. Фон неизвестных равномерен.
+\gap
+Тогда условие принятия равносильно порогу по косинусному сходству:
+\[
+ \max_{1\leq i\leq K}P_i(z)\geq P_0(z)
+ \ \Longleftrightarrow\
+ \max_i g_i^{\mathsf T}z\geq\tau(\kappa_G).
+\]
+При принятии выбирается ближайший прототип.
+\end{column}
+\end{columns}
+\par\vspace{1.5mm}
+\begin{insight}
+Если $\tau(\kappa_G)=\tau$, GalUE воспроизводит решение исходного распознавателя.
+\end{insight}
+\sourcecaption{Диссертация, с. 23–29.}
+\end{frame}
+
+% 3:45–5:15. Sphere sketches and HolUE notation from the actual v13 source.
+\begin{frame}[t]{HolUE: усреднение по распределению представления}
+\pdfbookmark[2]{4. HolUE и разброс представления}{slide-4}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.55\textwidth}
+\head{От точки к распределению}
+Для объекта $x$ вероятностное представление задаёт плотность $p_x(z)$. HolUE усредняет вероятности GalUE по возможным направлениям:
+\[
+ P(i\mid x)=\int_{\Sphere} P_i(z)\,p_x(z)\,d\sigma(z).
+\]
+\head{Две информационные характеристики}
+Дивергенция Кульбака--Лейблера между апостериорным и априорным распределениями распадается на вклад известных меток и вклад неизвестных направлений. Их связь с ошибками решений обучается на валидации.
+\end{column}
+\begin{column}{.41\textwidth}
+\head{Одно среднее направление $\mu_x$}
+\centering
+\spreadsketch{16}{Большая $\kappa_x$}\hspace{1mm}%
+\spreadsketch{40}{Малая $\kappa_x$}
+\par\body
+Модуль SCF предсказывает концентрацию $\kappa_x$. При малой концентрации возможные направления занимают более широкую область сферы.
+\end{column}
+\end{columns}
+\par\vspace{2mm}
+\begin{insight}
+В основных экспериментах локальные вероятности вычислены в среднем направлении ($M=0$). Вклад неизвестной части сохраняет информацию о разбросе.
+\end{insight}
+\sourcecaption{Диссертация, с. 30–42, 115–116.}
+\end{frame}
+
+% 5:15–7:05. Based on v13 model and class-probability frames.
+\begin{frame}[t]{EviRisk: от отношения правдоподобий к вероятности класса}
+\pdfbookmark[2]{5. EviRisk и классовые вероятности}{slide-5}
+\body
+В модели $Y\to Z\to X$ класс задаёт распределение скрытого направления. Плотность $r(z)>0$ описывает фон неизвестного класса. После наблюдения $x$ распределение направления в опорной модели имеет плотность $q_x(z)$.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Свидетельство в пользу класса $i$}
+\[
+ B_i(x)=\int_{\Sphere}q_x(z)\,
+        \frac{p(z\mid i)}{r(z)}\,d\sigma(z),\qquad B_0=1 .
+\]
+Для каждого класса усредняем отношение его плотности к фоновой. При распределениях vMF и равномерном фоне интеграл вычисляется аналитически.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Вероятности после наблюдения}
+Умножаем $B_i$ на априорную массу $\pi_i$ и нормируем один раз по всем классам:
+\[
+ D=\beta+\sum_{i=1}^{K}\pi_iB_i,\qquad
+ \eta_0=\frac{\beta}{D},\quad \eta_i=\frac{\pi_iB_i}{D}.
+\]
+Здесь $\beta$ — априорная вероятность неизвестного класса.
+\end{column}
+\end{columns}
+\par\vspace{2mm}
+\begin{lightpanel}
+\head{Два предельных случая}
+Если $q_x=r$, вероятности классов равны априорным. Если $q_x$ концентрируется в точке и отношения плотностей непрерывны и ограничены, получаем вероятности для одного направления.
+\end{lightpanel}
+\sourcecaption{Диссертация, с. 44–50, лемма 3.1, утверждение 3.1 и теорема 3.1.}
+\end{frame}
+
+% 7:05–8:40. The two tables use v13 extended/risk_actions.tex.
+\begin{frame}[t]{EviRisk: вероятности ошибок и риск выбранного действия}
+\pdfbookmark[2]{6. Три ошибки и риск действия}{slide-6}
+\body
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.51\textwidth}
+\head{От вероятностей классов к ошибкам}
+Для принятой метки $c$ возможны ложное принятие (FA) и ошибочная идентификация (FI). Для отклонения — ложное отклонение (FR).
+\par\vspace{2mm}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+Действие & $r_{\rm FA}$ & $r_{\rm FI}$ & $r_{\rm FR}$\\
+\midrule
+Метка $c$ & $\eta_0$ & $1-\eta_0-\eta_c$ & $0$\\
+Отклонение & $0$ & $0$ & $1-\eta_0$\\
+\bottomrule
+\end{tabularx}
+\par\vspace{2mm}
+При заданных стоимостях $\lambda_t\geq0$ условный риск равен
+\[
+ R_\lambda(x)=
+ \sum_{t\in\{\mathrm{FA},\mathrm{FI},\mathrm{FR}\}}\lambda_t r_t(x).
+\]
+\end{column}
+\begin{column}{.45\textwidth}
+\head{Пример для двух разных объектов}
+При единичных стоимостях ошибок $R_1=1-\eta_{a(x)}$.
+\par\vspace{2mm}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+Решение & $\eta_0$ & $\eta_c$ & $R_1$\\
+\midrule
+Метка $c$ & $0{,}2$ & $0{,}7$ & $0{,}3$\\
+Отклонение & $0{,}8$ & --- & $0{,}2$\\
+\bottomrule
+\end{tabularx}
+\par\vspace{3mm}
+Первым на проверку отправится принятое решение.
+\end{column}
+\end{columns}
+\par\vspace{2mm}
+\begin{insight}
+Если увеличить только стоимость FR с $1$ до $2$, риск отклонённого решения вырастет с $0{,}2$ до $0{,}4$. Теперь первым следует проверить отклонение.
+\end{insight}
+\sourcecaption{Диссертация, с. 51–54, лемма 3.2. Числа в примере условные.}
+\end{frame}
+
+% 8:40–10:10. Adapted from v13 extended/math_selection.tex.
+\begin{frame}[t]{Устойчивость: что гарантируется при отборе решений}
+\pdfbookmark[2]{7. Устойчивость отбора}{slide-7}
+\body
+\head{Теорема 3.2. Погрешность модели и истинный риск}
+Фиксированы действие распознавателя, галерея, фон и неотрицательные стоимости ошибок. Сравниваются способы сохранить одну и ту же долю $\gamma$ решений.
+\par\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\head{Условие на точность модели}
+Погрешности распределения представления, априорных вероятностей и плотностей классов дают совместную границу $A(x)$ ошибки весов до нормировки.
+\[
+ \frac{A(x)}{D^\star(x)}\leq\varepsilon
+ \qquad\text{почти наверное}.
+\]
+$D^\star(x)$ — сумма истинных весов классов.
+\end{column}
+\begin{column}{.48\textwidth}
+\head{Сравнение при одинаковом покрытии}
+Пусть $\widehat s_\gamma$ сохраняет долю $\gamma$ решений с наименьшей оценкой риска. Обозначим через $\mathcal S_\gamma$ все селекторы с этим покрытием.
+\gap
+$\mathcal R_\lambda(s)$ — средний истинный риск сохранённых решений, $\lambda_{\max}$ — наибольшая из трёх стоимостей.
+\end{column}
+\end{columns}
+\par\vspace{1.5mm}
+\begin{insight}
+\[
+ 0\leq\mathcal R_\lambda(\widehat s_\gamma)-
+ \min_{s\in\mathcal S_\gamma}\mathcal R_\lambda(s)
+ \leq\lambda_{\max}\min\{1,2\varepsilon\}.
+\]
+\end{insight}
+\sourcecaption{Диссертация, с. 52–55, формулы (3.27)–(3.31).}
+\end{frame}
